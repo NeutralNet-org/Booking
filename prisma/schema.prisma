@@ -1,0 +1,282 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  MERCHANT
+  STAFF
+  CUSTOMER
+}
+
+enum IndustryPack {
+  TATTOO_PIERCING
+  BARBERSHOP
+  HAIR_BEAUTY_SALON
+  SPA_WELLNESS
+  NAIL_AESTHETICS
+}
+
+enum CurrencyCode {
+  USD
+  EUR
+  GBP
+  AUD
+  CAD
+}
+
+enum DepositType {
+  PERCENTAGE
+  FIXED
+}
+
+enum BookingStatus {
+  PENDING_PAYMENT
+  PAYMENT_REVIEW
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  RESCHEDULED
+  NO_SHOW
+}
+
+enum PaymentProvider {
+  STRIPE
+  PROOF_OF_PAYMENT
+}
+
+enum PaymentStatus {
+  PENDING
+  SUBMITTED
+  VERIFIED
+  REJECTED
+  REFUNDED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  avatarUrl    String?
+  role         UserRole  @default(MERCHANT)
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  ownedVenues  Venue[]   @relation("VenueOwner")
+  staffProfile Staff[]   @relation("StaffUser")
+  bookings     Booking[] @relation("CustomerBookings")
+  auditLogs    AuditLog[]
+}
+
+model Venue {
+  id                    String       @id @default(cuid())
+  ownerId               String
+  owner                 User         @relation("VenueOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  name                  String
+  slug                  String       @unique
+  tagline               String?
+  description           String?
+  industryPack          IndustryPack @default(BARBERSHOP)
+  currency              CurrencyCode @default(USD)
+  depositType           DepositType  @default(PERCENTAGE)
+  depositValue          Float        @default(25)
+  cancellationWindowHrs Int          @default(24)
+  cancellationPolicy    String?
+  whatsappPhone         String       @default("+254700000000")
+  contactEmail          String?
+  address               String?
+  city                  String?
+  country               String       @default("United States")
+  timezone              String       @default("America/New_York")
+  logoUrl               String?
+  coverImageUrl         String?
+  themeConfig           Json         @default("{}")
+  paymentInstructions   Json         @default("{}")
+  isPublished           Boolean      @default(true)
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  categories            ServiceCategory[]
+  services              Service[]
+  staffMembers          Staff[]
+  bookings              Booking[]
+  auditLogs             AuditLog[]
+
+  @@index([ownerId])
+  @@index([slug])
+}
+
+model ServiceCategory {
+  id          String    @id @default(cuid())
+  venueId     String
+  venue       Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  services    Service[]
+
+  @@index([venueId])
+}
+
+model Service {
+  id                String           @id @default(cuid())
+  venueId           String
+  venue             Venue            @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  categoryId        String?
+  category          ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  name              String
+  description       String?
+  durationMin       Int              @default(60)
+  bufferBeforeMin   Int              @default(0)
+  bufferAfterMin    Int              @default(10)
+  price             Float
+  depositOverride   Float?
+  imageUrl          String?
+  requiresIntake    Boolean          @default(false)
+  intakePrompt      String?
+  requiresArtUpload Boolean          @default(false)
+  isActive          Boolean          @default(true)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  staffAssignments  StaffService[]
+  bookings          Booking[]
+
+  @@index([venueId])
+  @@index([categoryId])
+}
+
+model Staff {
+  id             String         @id @default(cuid())
+  venueId        String
+  venue          Venue          @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  userId         String?
+  user           User?          @relation("StaffUser", fields: [userId], references: [id], onDelete: SetNull)
+  name           String
+  roleTitle      String         @default("Senior Specialist")
+  bio            String?
+  email          String?
+  phone          String?
+  avatarUrl      String?
+  portfolioUrls  Json           @default("[]")
+  workingHours   Json           @default("{}")
+  breakTimes     Json           @default("[]")
+  isActive       Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  assignedServices StaffService[]
+  bookings         Booking[]
+
+  @@index([venueId])
+}
+
+model StaffService {
+  id        String   @id @default(cuid())
+  staffId   String
+  staff     Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  serviceId String
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([staffId, serviceId])
+  @@index([serviceId])
+}
+
+model Booking {
+  id                String        @id @default(cuid())
+  referenceCode     String        @unique
+  venueId           String
+  venue             Venue         @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  serviceId         String
+  service           Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  staffId           String
+  staff             Staff         @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  customerId        String?
+  customer          User?         @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: SetNull)
+  customerName      String
+  customerEmail     String
+  customerPhone     String
+  intakeNotes       String?
+  healthDisclaimer  Boolean       @default(false)
+  referenceImageUrl String?
+  date              String
+  startTime         String
+  endTime           String
+  status            BookingStatus @default(PENDING_PAYMENT)
+  totalAmount       Float
+  depositAmount     Float
+  depositPaid       Float         @default(0)
+  remainingBalance  Float
+  cancellationReason String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  payments          Payment[]
+
+  @@index([venueId, date])
+  @@index([staffId, date])
+  @@index([referenceCode])
+}
+
+model Payment {
+  id                    String          @id @default(cuid())
+  bookingId             String
+  booking               Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  provider              PaymentProvider
+  paymentMethodLabel    String          @default("CARD")
+  status                PaymentStatus   @default(PENDING)
+  amount                Float
+  currency              CurrencyCode    @default(USD)
+  stripePaymentIntentId String?         @unique
+  stripeClientSecret    String?
+  proofReceiptUrl       String?
+  transactionReference  String?
+  senderName            String?
+  merchantReviewNotes   String?
+  reviewedById          String?
+  reviewedAt            DateTime?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@index([bookingId])
+  @@index([status])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  venueId    String?
+  venue      Venue?   @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json     @default("{}")
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([venueId])
+  @@index([userId])
+}
+
+model SystemCache {
+  key       String   @id
+  value     Json
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([expiresAt])
+}

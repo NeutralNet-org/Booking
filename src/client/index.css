@@ -1,0 +1,215 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --v-bg: #020617;
+    --v-surface: #0f172a;
+    --v-surface-alt: #1e293b;
+    --v-border: #1e293b;
+    --v-text: #f8fafc;
+    --v-muted: #94a3b8;
+    --v-accent: #10b981;
+    --v-accent-hover: #34d399;
+    --v-accent-fg: #020617;
+  }
+
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--v-bg);
+    color: var(--v-text);
+  }
+
+  h1, h2, h3, .font-serif-display {
+    font-family: 'Playfair Display', Georgia, serif;
+  }
+}
+
+/* ============================================================
+   9-THEME DYNAMIC VENUE PALETTE ENGINE ([data-venue-theme])
+   Synchronizes Storefront, Venue Admin & Branded Login Portal
+   ============================================================ */
+
+[data-venue-theme="luxe-dark"] {
+  --v-bg: #020617;
+  --v-surface: #0f172a;
+  --v-surface-alt: #1e293b;
+  --v-border: #1e293b;
+  --v-text: #f8fafc;
+  --v-muted: #94a3b8;
+  --v-accent: #10b981;
+  --v-accent-hover: #34d399;
+  --v-accent-fg: #020617;
+}
+
+[data-venue-theme="rose-blush"] {
+  --v-bg: #120814;
+  --v-surface: #1e0f22;
+  --v-surface-alt: #2b1530;
+  --v-border: #3d1d45;
+  --v-text: #fdf2f8;
+  --v-muted: #d8b4d8;
+  --v-accent: #ec4899;
+  --v-accent-hover: #f472b6;
+  --v-accent-fg: #ffffff;
+}
+
+[data-venue-theme="blush-ivory"] {
+  --v-bg: #fdf6f8;
+  --v-surface: #ffffff;
+  --v-surface-alt: #fce7f3;
+  --v-border: #f5d0e1;
+  --v-text: #1f1218;
+  --v-muted: #6b4c5a;
+  --v-accent: #db2777;
+  --v-accent-hover: #be185d;
+  --v-accent-fg: #ffffff;
+}
+
+[data-venue-theme="royal-gold"] {
+  --v-bg: #0c0a09;
+  --v-surface: #171412;
+  --v-surface-alt: #26201c;
+  --v-border: #382e24;
+  --v-text: #fafaf9;
+  --v-muted: #c2b5a3;
+  --v-accent: #d4af37;
+  --v-accent-hover: #eab308;
+  --v-accent-fg: #0c0a09;
+}
+
+[data-venue-theme="cyber-electric"] {
+  --v-bg: #090617;
+  --v-surface: #130e2a;
+  --v-surface-alt: #1e1640;
+  --v-border: #312566;
+  --v-text: #f5f3ff;
+  --v-muted: #a5b4fc;
+  --v-accent: #06b6d4;
+  --v-accent-hover: #22d3ee;
+  --v-accent-fg: #020617;
+}
+
+[data-venue-theme="sunset-coral"] {
+  --v-bg: #140b09;
+  --v-surface: #211310;
+  --v-surface-alt: #331d17;
+  --v-border: #4a2a22;
+  --v-text: #fff7ed;
+  --v-muted: #d6b2a3;
+  --v-accent: #f97316;
+  --v-accent-hover: #fb923c;
+  --v-accent-fg: #140b09;
+}
+
+[data-venue-theme="ivory-editorial"] {
+  --v-bg: #fafaf9;
+  --v-surface: #ffffff;
+  --v-surface-alt: #f4f4f5;
+  --v-border: #e4e4e7;
+  --v-text: #18181b;
+  --v-muted: #52525b;
+  --v-accent: #18181b;
+  --v-accent-hover: #27272a;
+  --v-accent-fg: #ffffff;
+}
+
+[data-venue-theme="sapphire-blue"] {
+  --v-bg: #060d1f;
+  --v-surface: #0d1833;
+  --v-surface-alt: #16264d;
+  --v-border: #1e3566;
+  --v-text: #f0f9ff;
+  --v-muted: #93c5fd;
+  --v-accent: #3b82f6;
+  --v-accent-hover: #60a5fa;
+  --v-accent-fg: #ffffff;
+}
+
+[data-venue-theme="ocean-cyan"] {
+  --v-bg: #041318;
+  --v-surface: #082029;
+  --v-surface-alt: #0d2f3b;
+  --v-border: #154557;
+  --v-text: #ecfeff;
+  --v-muted: #99d5e0;
+  --v-accent: #00b4c6;
+  --v-accent-hover: #22d3ee;
+  --v-accent-fg: #041318;
+}
+
+/* Theme utility classes */
+.v-bg { background-color: var(--v-bg) !important; }
+.v-surface { background-color: var(--v-surface) !important; }
+.v-surface-alt { background-color: var(--v-surface-alt) !important; }
+.v-border { border-color: var(--v-border) !important; }
+.v-text { color: var(--v-text) !important; }
+.v-muted { color: var(--v-muted) !important; }
+.v-accent-bg {
+  background-color: var(--v-accent) !important;
+  color: var(--v-accent-fg) !important;
+}
+.v-accent-bg:hover {
+  background-color: var(--v-accent-hover) !important;
+}
+.v-accent-text { color: var(--v-accent) !important; }
+.v-accent-border { border-color: var(--v-accent) !important; }
+
+/* Automatic Tailwind remapping for themed dark/light palettes */
+[data-venue-theme] .bg-slate-950 { background-color: var(--v-bg); }
+[data-venue-theme] .bg-slate-900,
+[data-venue-theme] .bg-slate-900\/90,
+[data-venue-theme] .bg-slate-900\/80,
+[data-venue-theme] .bg-slate-900\/70,
+[data-venue-theme] .bg-slate-900\/60 { background-color: var(--v-surface); }
+[data-venue-theme] .border-slate-800,
+[data-venue-theme] .border-slate-800\/80,
+[data-venue-theme] .border-slate-900 { border-color: var(--v-border); }
+[data-venue-theme] .bg-brand-600 { background-color: var(--v-accent); color: var(--v-accent-fg); }
+[data-venue-theme] .hover\:bg-brand-500:hover { background-color: var(--v-accent-hover); }
+[data-venue-theme] .text-brand-400,
+[data-venue-theme] .text-brand-300 { color: var(--v-accent); }
+[data-venue-theme] .border-brand-500,
+[data-venue-theme] .border-brand-500\/30,
+[data-venue-theme] .border-brand-500\/50 { border-color: var(--v-accent); }
+
+/* Light theme readability overrides */
+[data-venue-theme="blush-ivory"] .text-white,
+[data-venue-theme="ivory-editorial"] .text-white { color: var(--v-text); }
+[data-venue-theme="blush-ivory"] .text-slate-100,
+[data-venue-theme="ivory-editorial"] .text-slate-100,
+[data-venue-theme="blush-ivory"] .text-slate-200,
+[data-venue-theme="ivory-editorial"] .text-slate-200,
+[data-venue-theme="blush-ivory"] .text-slate-300,
+[data-venue-theme="ivory-editorial"] .text-slate-300 { color: var(--v-text); }
+[data-venue-theme="blush-ivory"] .text-slate-400,
+[data-venue-theme="ivory-editorial"] .text-slate-400,
+[data-venue-theme="blush-ivory"] .text-slate-500,
+[data-venue-theme="ivory-editorial"] .text-slate-500 { color: var(--v-muted); }
+[data-venue-theme="blush-ivory"] .bg-slate-800,
+[data-venue-theme="ivory-editorial"] .bg-slate-800 { background-color: var(--v-surface-alt); }
+[data-venue-theme="blush-ivory"] .v-accent-bg,
+[data-venue-theme="ivory-editorial"] .v-accent-bg,
+[data-venue-theme="blush-ivory"] .bg-brand-600,
+[data-venue-theme="ivory-editorial"] .bg-brand-600 { color: var(--v-accent-fg) !important; }
+
+/* Left-to-right animated announcement marquee (non-sticky lively banner) */
+@keyframes hybo-marquee-ltr {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100vw);
+  }
+}
+
+.hybo-marquee-track {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: hybo-marquee-ltr 22s linear infinite;
+}
+
+.hybo-marquee-wrap:hover .hybo-marquee-track {
+  animation-play-state: paused;
+}
