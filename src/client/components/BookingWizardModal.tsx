@@ -25,7 +25,7 @@ import {
   X,
   Download,
 } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { API_BASE, apiFetch } from '../lib/api';
 import { calculateServiceDeposit } from '../../shared/depositEngine';
 import { BookableSlot } from '../../shared/slotMath';
 import { formatVenueCurrency } from '../../shared/venueThemes';
@@ -1288,7 +1288,7 @@ export const BookingWizardModal: React.FC<Props> = ({
 
               <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
                 <a
-                  href={`/api/v1/bookings/${createdBooking.id}/ics`}
+                  href={`${API_BASE}/bookings/${createdBooking.id}/ics`}
                   className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" /> Add to Calendar (.ics)

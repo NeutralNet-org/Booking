@@ -15,7 +15,7 @@ import {
   Video,
   Send,
 } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { apiFetch, getAbsoluteApiUrl } from '../lib/api';
 import {
   VENUE_THEMES,
   VENUE_CURRENCIES,
@@ -962,12 +962,12 @@ export const VenueSettingsStudio: React.FC<Props> = ({ venue, onVenueSaved }) =>
                         Universal Multi-Venue Webhook URL
                       </span>
                       <code className="text-[11px] text-slate-300 font-mono truncate block">
-                        {origin}/api/v1/webhooks/paystack
+                        {getAbsoluteApiUrl('/webhooks/paystack')}
                       </code>
                     </div>
                     <button
                       type="button"
-                      onClick={() => handleCopy(`${origin}/api/v1/webhooks/paystack`, 'ps-wh')}
+                      onClick={() => handleCopy(getAbsoluteApiUrl('/webhooks/paystack'), 'ps-wh')}
                       className="px-2.5 py-1.5 rounded-lg bg-slate-800 text-white shrink-0 inline-flex items-center gap-1"
                     >
                       {copiedKey === 'ps-wh' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}

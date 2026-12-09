@@ -8,7 +8,7 @@ import {
   CheckCircle2,
   Activity,
 } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { API_BASE, apiFetch } from '../lib/api';
 
 interface ExportFileItem {
   filename: string;
@@ -63,7 +63,7 @@ export const ExportAndSecurityPanel: React.FC<Props> = ({ venueId, venueSlug }) 
     setDownloadingZip(true);
     try {
       const token = localStorage.getItem('bwc_token');
-      const res = await fetch(`/api/v1/venues/${venueId}/export/zip`, {
+      const res = await fetch(`${API_BASE}/venues/${venueId}/export/zip`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) throw new Error('ZIP export failed');

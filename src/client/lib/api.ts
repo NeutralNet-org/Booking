@@ -1,4 +1,16 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '');
+
+export function getAbsoluteApiUrl(path: string): string {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  if (/^https?:\/\//i.test(API_BASE)) {
+    return `${API_BASE}${normalizedPath}`;
+  }
+  const origin =
+    typeof window !== 'undefined' && window.location.origin.startsWith('http')
+      ? window.location.origin
+      : '';
+  return `${origin}${API_BASE}${normalizedPath}`;
+}
 
 export async function apiFetch<T>(
   endpoint: string,

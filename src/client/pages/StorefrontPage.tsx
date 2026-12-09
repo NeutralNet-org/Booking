@@ -15,7 +15,7 @@ import {
   ZoomIn,
   Download,
 } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { API_BASE, apiFetch } from '../lib/api';
 import { calculateServiceDeposit } from '../../shared/depositEngine';
 import { BookingWizardModal, WizardService, WizardStaff } from '../components/BookingWizardModal';
 import { AiConciergeWidget } from '../components/AiConciergeWidget';
@@ -245,7 +245,7 @@ export const StorefrontPage: React.FC = () => {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <a
-                  href={`/api/v1/bookings/${paystackVerifiedBooking.id}/ics`}
+                  href={`${API_BASE}/bookings/${paystackVerifiedBooking.id}/ics`}
                   className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" /> .ics Calendar
