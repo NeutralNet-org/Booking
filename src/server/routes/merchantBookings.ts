@@ -5,6 +5,8 @@ import { requireAuth, tenantMiddleware } from '../middleware/auth';
 import { calculateServiceDeposit } from '../../shared/depositEngine';
 import { timeToMinutes, minutesToTime } from '../../shared/slotMath';
 import { recordAuditLog } from '../lib/audit';
+import { sendBookingConfirmationEmail } from '../services/communicationService';
+import { formatVenueCurrency, getEffectiveVenueCurrency } from '../../shared/venueThemes';
 
 export const merchantBookingRouter = Router({ mergeParams: true });
 
@@ -454,14 +456,26 @@ merchantBookingRouter.post(
         },
       });
 
+      const effCurrency = getEffectiveVenueCurrency(bk.venue);
       const cleanCustomerPhone = bk.customerPhone.replace(/[^0-9]/g, '');
       const whatsappNotificationUrl = `https://wa.me/${cleanCustomerPhone}?text=${encodeURIComponent(
-        `Hi ${bk.customerName}! Your deposit (${bk.venue.currency} ${depositPaid.toFixed(
-          2
-        )}) for ${bk.service.name} (${bk.referenceCode}) on ${bk.date} at ${
+        `Hi ${bk.customerName}! Your deposit (${formatVenueCurrency(depositPaid, effCurrency)}) for ${bk.service.name} (${bk.referenceCode}) on ${bk.date} at ${
           bk.startTime
         } has been APPROVED and your appointment at ${bk.venue.name} is CONFIRMED!`
       )}`;
+
+      // Dispatch branded confirmation email + .ics invite to client upon manual proof approval
+      let emailNotification: { sent: boolean; deliveryProvider?: string; error?: string } = { sent: false };
+      try {
+        const mailRes = await sendBookingConfirmationEmail(updatedBooking.id);
+        emailNotification = { sent: mailRes.sent, deliveryProvider: mailRes.deliveryProvider };
+      } catch (mailErr) {
+        console.warn('[MerchantBookings] Approval email dispatch failed:', mailErr);
+        emailNotification = {
+          sent: false,
+          error: mailErr instanceof Error ? mailErr.message : 'Email dispatch skipped',
+        };
+      }
 
       await recordAuditLog({
         venueId,
@@ -474,6 +488,8 @@ merchantBookingRouter.post(
           referenceCode: bk.referenceCode,
           depositPaid,
           remainingBalance,
+          emailSent: emailNotification.sent,
+          deliveryProvider: emailNotification.deliveryProvider || null,
         },
         ipAddress: req.ip,
       });
@@ -482,6 +498,7 @@ merchantBookingRouter.post(
         payment: updatedPayment,
         booking: updatedBooking,
         whatsappNotificationUrl,
+        emailNotification,
       });
     } catch (err) {
       console.error('Approve payment review error:', err);

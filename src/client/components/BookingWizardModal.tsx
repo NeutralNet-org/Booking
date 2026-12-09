@@ -1089,26 +1089,22 @@ export const BookingWizardModal: React.FC<Props> = ({
 
                     {activeDirectChannels.length > 0 ? (
                       <>
-                        <div className="flex flex-wrap gap-2">
-                          {activeDirectChannels.map((ch) => {
-                            const active = selectedDirectChannel?.id === ch.id;
-                            return (
-                              <button
-                                key={ch.id}
-                                type="button"
-                                onClick={() =>
-                                  setSelectedChannelId((prev) => (prev === ch.id ? null : ch.id))
-                                }
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                                  active
-                                    ? 'bg-brand-600 border-brand-500 shadow-sm'
-                                    : 'bg-slate-900 text-slate-200 border-slate-800 hover:border-brand-500/50'
-                                }`}
-                              >
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
+                            Choose Payment Mode
+                          </label>
+                          <select
+                            value={selectedChannelId || ''}
+                            onChange={(e) => setSelectedChannelId(e.target.value || null)}
+                            className="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-brand-500"
+                          >
+                            <option value="">-- Select payment channel to view account details --</option>
+                            {activeDirectChannels.map((ch) => (
+                              <option key={ch.id} value={ch.id}>
                                 {ch.name}
-                              </button>
-                            );
-                          })}
+                              </option>
+                            ))}
+                          </select>
                         </div>
 
                         {selectedDirectChannel ? (
