@@ -505,8 +505,12 @@ export const BookingWizardModal: React.FC<Props> = ({
   const handleSubmitProofOfPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!createdBooking) return;
-    if (!receiptBase64 && !transactionReference.trim()) {
-      setError('Please attach your payment screenshot or enter a transaction reference.');
+    if (!receiptBase64) {
+      setError('Please upload a screenshot of your payment receipt.');
+      return;
+    }
+    if (transactionReference.trim().length < 4) {
+      setError('Please enter your unique Transaction ID / Payment Reference (at least 4 characters).');
       return;
     }
     setUploadingProof(true);
@@ -517,8 +521,7 @@ export const BookingWizardModal: React.FC<Props> = ({
         {
           method: 'POST',
           body: JSON.stringify({
-            transactionReference:
-              transactionReference.trim() || `RECEIPT-${Date.now().toString().slice(-6)}`,
+            transactionReference: transactionReference.trim(),
             senderName: customerName || 'Client Transfer',
             paymentMethodLabel: selectedDirectChannel?.name || 'DIRECT_TRANSFER',
             receiptBase64,
@@ -1191,11 +1194,12 @@ export const BookingWizardModal: React.FC<Props> = ({
 
                   <div>
                     <label className="text-xs font-semibold text-slate-300 block mb-1">
-                      Upload Proof of Payment (JPEG, PNG, WebP)
+                      Upload Proof of Payment Screenshot * (JPEG, PNG, WebP)
                     </label>
                     <input
                       type="file"
                       accept="image/*"
+                      required
                       onChange={(e) => handleFileToBase64(e, setReceiptBase64)}
                       className="w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-200"
                     />
@@ -1203,14 +1207,16 @@ export const BookingWizardModal: React.FC<Props> = ({
 
                   <div>
                     <label className="text-xs font-semibold text-slate-300 block mb-1">
-                      Transaction Reference / Sender Name
+                      Transaction ID / Payment Reference * <span className="text-[10px] text-slate-400 font-normal">(Duplicate codes are automatically blocked)</span>
                     </label>
                     <input
                       type="text"
+                      required
+                      minLength={4}
                       value={transactionReference}
                       onChange={(e) => setTransactionReference(e.target.value)}
-                      placeholder="e.g. Transaction ID or Sender Name"
-                      className="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white"
+                      placeholder="e.g. QJK82L9M1P or Bank Transfer Ref"
+                      className="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white font-mono"
                     />
                   </div>
 

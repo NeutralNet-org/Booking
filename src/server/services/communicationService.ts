@@ -727,3 +727,119 @@ export async function sendBookingConfirmationEmail(bookingId: string) {
     whatsappLinks,
   };
 }
+
+/**
+ * Instant Admin Alert (Brevo Email + WhatsApp deep link) dispatched the moment
+ * a client uploads a manual Proof of Payment screenshot + Transaction Reference.
+ */
+export async function sendAdminBookingProofAlert(params: {
+  booking: any;
+  payment: any;
+  proofReceiptUrl?: string | null;
+  transactionReference: string;
+  paymentMethodLabel: string;
+}): Promise<{
+  sent: boolean;
+  recipient: string | null;
+  deliveryProvider?: string;
+  adminWhatsAppAlertUrl: string;
+}> {
+  const { booking, payment, proofReceiptUrl, transactionReference, paymentMethodLabel } = params;
+  const venue = booking.venue;
+  const effCurrency = getEffectiveVenueCurrency(venue);
+  const amountText = formatVenueCurrency(payment.amount ?? booking.depositAmount, effCurrency);
+  const appUrl = (process.env.APP_URL || 'https://www.haveyourbusiness.online').replace(/\/+$/, '');
+  const reviewQueueUrl = `${appUrl}/admin/bookings`;
+
+  const cleanVenueWa = (venue?.whatsappPhone || '+254700000000').replace(/[^0-9]/g, '');
+  const cleanClientWa = (booking.customerPhone || '').replace(/[^0-9]/g, '');
+  const adminWhatsAppAlertUrl = `https://wa.me/${cleanVenueWa}?text=${encodeURIComponent(
+    `🔔 New Manual Payment Proof Uploaded!\nVenue: ${venue.name}\nRef: ${booking.referenceCode}\nClient: ${booking.customerName}\nService: ${booking.service?.name}\nAmount: ${amountText}\nMethod: ${paymentMethodLabel}\nTx Ref: ${transactionReference}\nReview now: ${reviewQueueUrl}`
+  )}`;
+  const clientReplyWaUrl = cleanClientWa
+    ? `https://wa.me/${cleanClientWa}?text=${encodeURIComponent(
+        `Hi ${booking.customerName}, we received your payment proof (${transactionReference}) for ${booking.service?.name} at ${venue.name}.`
+      )}`
+    : null;
+
+  const owner = venue?.ownerId
+    ? await prisma.user.findUnique({ where: { id: venue.ownerId }, select: { email: true } }).catch(() => null)
+    : null;
+  const active = await getActiveEmailProviderAsync();
+  const recipient =
+    [venue?.contactEmail, owner?.email, active.senderEmail].find(
+      (e) => typeof e === 'string' && e.includes('@')
+    ) || null;
+
+  if (!recipient) {
+    return { sent: false, recipient: null, adminWhatsAppAlertUrl };
+  }
+
+  const theme = getVenueThemeDefinition(resolveVenueThemeId(venue));
+  const html = `
+    <div style="font-family: Inter, Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #0f172a; color: #f8fafc; border-radius: 16px; overflow: hidden; border: 1px solid #1e293b;">
+      <div style="background: linear-gradient(135deg, ${theme.emailAccent.primary}, ${theme.emailAccent.secondary}); padding: 22px 26px; text-align: center;">
+        <p style="color: rgba(255,255,255,0.9); font-size: 11px; text-transform: uppercase; letter-spacing: 1.4px; margin: 0 0 6px;">
+          ${venue.name} • Instant Payment Proof Alert
+        </p>
+        <h1 style="margin: 0; font-size: 20px; color: #ffffff;">
+          Action Needed: Approve Manual Proof (${amountText})
+        </h1>
+      </div>
+      <div style="padding: 24px; font-size: 13px; color: #cbd5e1;">
+        <p style="margin-top: 0;">
+          <strong>${booking.customerName}</strong> just uploaded a proof of payment for <strong>${booking.service?.name || 'Appointment'}</strong>.
+        </p>
+        <div style="background: #1e293b; padding: 16px; border-radius: 12px; margin: 16px 0;">
+          <p style="margin: 4px 0;"><strong>Booking Ref:</strong> <span style="font-family: monospace; color: #ffffff;">${booking.referenceCode}</span></p>
+          <p style="margin: 4px 0;"><strong>Client:</strong> ${booking.customerName} (${booking.customerEmail} • ${booking.customerPhone})</p>
+          <p style="margin: 4px 0;"><strong>Appointment:</strong> ${booking.service?.name} on ${booking.date} at ${booking.startTime}</p>
+          <p style="margin: 4px 0;"><strong>Payment Channel:</strong> ${paymentMethodLabel}</p>
+          <p style="margin: 4px 0;"><strong>Transaction ID / Ref:</strong> <span style="font-family: monospace; color: #fbbf24;">${transactionReference}</span></p>
+          <p style="margin: 4px 0;"><strong>Amount Claimed:</strong> <span style="font-family: monospace; color: #34d399; font-weight: bold;">${amountText}</span></p>
+        </div>
+        ${
+          proofReceiptUrl
+            ? `<div style="margin: 16px 0; text-align: center;">
+                 <a href="${proofReceiptUrl}" target="_blank" style="display: inline-block; text-decoration: none;">
+                   <img src="${proofReceiptUrl}" alt="Payment Proof Screenshot" style="max-width: 100%; max-height: 280px; border-radius: 10px; border: 1px solid #334155;" />
+                 </a>
+                 <p style="margin: 6px 0 0; font-size: 11px;"><a href="${proofReceiptUrl}" style="color: #38bdf8;">Open Full Screenshot</a></p>
+               </div>`
+            : ''
+        }
+        <div style="text-align: center; margin: 22px 0 12px;">
+          <a href="${reviewQueueUrl}" style="background: #10b981; color: #020617; padding: 12px 22px; text-decoration: none; border-radius: 10px; font-weight: bold; display: inline-block; margin: 4px;">
+            Review &amp; Approve in Admin →
+          </a>
+          ${
+            clientReplyWaUrl
+              ? `<a href="${clientReplyWaUrl}" style="background: #1e293b; color: #34d399; border: 1px solid #10b981; padding: 11px 18px; text-decoration: none; border-radius: 10px; font-weight: bold; display: inline-block; margin: 4px;">
+                   WhatsApp Client
+                 </a>`
+              : ''
+          }
+        </div>
+      </div>
+    </div>
+  `;
+
+  try {
+    const res = await dispatchBrandedEmail({
+      venue,
+      to: recipient,
+      subject: `[ACTION REQUIRED] Proof of Payment (${amountText}) — ${booking.referenceCode} • Ref: ${transactionReference}`,
+      html,
+      referenceCode: booking.referenceCode,
+    });
+    return {
+      sent: res.provider !== 'json-transport',
+      recipient,
+      deliveryProvider: res.provider,
+      adminWhatsAppAlertUrl,
+    };
+  } catch (err) {
+    console.warn('[CommunicationService] Admin proof alert failed:', err);
+    return { sent: false, recipient, adminWhatsAppAlertUrl };
+  }
+}

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   VENUE_THEMES,
   applyVenueServiceOrder,
@@ -15,7 +15,11 @@ import {
   resolveActiveVenuePaystackSecret,
   sanitizeVenueForPublic,
 } from '../src/shared/paymentConfig';
-import { resolveEmailProviderFromConfig } from '../src/server/services/communicationService';
+import {
+  generateIcsCalendarInvite,
+  resolveEmailProviderFromConfig,
+  sendAdminBookingProofAlert,
+} from '../src/server/services/communicationService';
 
 describe('Booking-Composer Enterprise Redesign & Decoupling', () => {
   it('provides 9 curated themes (replacing plain B&W ivory-editorial with champagne-ivory)', () => {
@@ -137,5 +141,92 @@ describe('Booking-Composer Enterprise Redesign & Decoupling', () => {
     expect(provider.port).toBe(443);
     expect(provider.senderName).toBe('HYBO Bookings');
     expect(provider.senderEmail).toBe('bookings@haveyourbusiness.online');
+  });
+
+  it('generates valid Booking .ics calendar invite and Instant Admin Proof Alert with screenshot, ref, /admin/bookings, and WhatsApp link', async () => {
+    const ics = generateIcsCalendarInvite({
+      referenceCode: 'HYBO-TEST-001',
+      customerName: 'Wanjiku Mwangi',
+      customerEmail: 'wanjiku@example.com',
+      customerPhone: '+254712345678',
+      date: '2026-12-15',
+      startTime: '14:00',
+      endTime: '15:00',
+      totalAmount: 6000,
+      depositPaid: 2000,
+      remainingBalance: 4000,
+      service: { name: 'Rose Quartz Facial', durationMin: 60 },
+      staff: { name: 'Amara', roleTitle: 'Lead Esthetician' },
+      venue: {
+        name: 'Velvet Rose Spa',
+        address: 'Westlands Square',
+        city: 'Nairobi',
+        country: 'Kenya',
+        currency: 'KES',
+        whatsappPhone: '+254799222333',
+        contactEmail: 'desk@velvetrosespa.co.ke',
+      },
+    });
+    expect(ics).toContain('BEGIN:VCALENDAR');
+    expect(ics).toContain('HYBO-TEST-001');
+    expect(ics).toContain('Rose Quartz Facial');
+
+    // Verify Brevo HTTPS dispatch payload on Instant Admin Proof Alert
+    const prevKey = process.env.BREVO_API_KEY;
+    process.env.BREVO_API_KEY = 'xkeysib-unit-test-key';
+    const capturedRequests: any[] = [];
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url: any, init: any) => {
+      capturedRequests.push({ url: String(url), body: JSON.parse(String(init?.body || '{}')) });
+      return new Response(JSON.stringify({ messageId: '<brevo-test-123>' }), {
+        status: 201,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+
+    try {
+      const result = await sendAdminBookingProofAlert({
+        booking: {
+          referenceCode: 'HYBO-TEST-001',
+          customerName: 'Wanjiku Mwangi',
+          customerEmail: 'wanjiku@example.com',
+          customerPhone: '+254712345678',
+          date: '2026-12-15',
+          startTime: '14:00',
+          depositAmount: 2000,
+          service: { name: 'Rose Quartz Facial' },
+          venue: {
+            id: 'v-velvet',
+            slug: 'velvet-rose-spa',
+            name: 'Velvet Rose Spa',
+            currency: 'KES',
+            contactEmail: 'desk@velvetrosespa.co.ke',
+            whatsappPhone: '+254799222333',
+            themeConfig: { themeId: 'blush-ivory', operatingCurrency: 'KES' },
+          },
+        },
+        payment: { amount: 2000 },
+        proofReceiptUrl: 'https://res.cloudinary.com/hy6u2svl/image/upload/proof-001.jpg',
+        transactionReference: 'MPESA987654',
+        paymentMethodLabel: 'M-Pesa Paybill',
+      });
+
+      expect(result.sent).toBe(true);
+      expect(result.recipient).toBe('desk@velvetrosespa.co.ke');
+      expect(result.deliveryProvider).toBe('brevo-https');
+      expect(result.adminWhatsAppAlertUrl).toContain('https://wa.me/254799222333');
+      expect(result.adminWhatsAppAlertUrl).toContain('MPESA987654');
+
+      expect(capturedRequests).toHaveLength(1);
+      expect(capturedRequests[0].url).toBe('https://api.brevo.com/v3/smtp/email');
+      expect(capturedRequests[0].body.to[0].email).toBe('desk@velvetrosespa.co.ke');
+      expect(capturedRequests[0].body.subject).toContain('MPESA987654');
+      expect(capturedRequests[0].body.htmlContent).toContain('proof-001.jpg');
+      expect(capturedRequests[0].body.htmlContent).toContain('/admin/bookings');
+      expect(capturedRequests[0].body.htmlContent).toContain('https://wa.me/254712345678');
+    } finally {
+      fetchSpy.mockRestore();
+      if (prevKey === undefined) delete process.env.BREVO_API_KEY;
+      else process.env.BREVO_API_KEY = prevKey;
+    }
   });
 });

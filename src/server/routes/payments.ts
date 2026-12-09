@@ -11,7 +11,10 @@ import {
 } from '../services/stripeService';
 import { uploadBufferToCloudinary } from '../lib/cloudinary';
 import { recordAuditLog } from '../lib/audit';
-import { sendBookingConfirmationEmail } from '../services/communicationService';
+import {
+  sendBookingConfirmationEmail,
+  sendAdminBookingProofAlert,
+} from '../services/communicationService';
 import {
   extractVenuePaymentSettings,
   normalizeKenyanMpesaPhone,
@@ -387,7 +390,7 @@ paymentRouter.post('/:id/confirm-instant', async (req: Request, res: Response) =
 
 // POST /api/v1/bookings/:id/proof-of-payment — Upload Direct Transfer receipt to Cloudinary
 const proofSchema = z.object({
-  transactionReference: z.string().min(2).max(120),
+  transactionReference: z.string().trim().min(4, 'Transaction ID / Reference must be at least 4 characters').max(120),
   senderName: z.string().min(1).max(120).optional().default('Client Transfer'),
   paymentMethodLabel: z.string().min(1).max(60).optional().default('DIRECT_TRANSFER'),
   notes: z.string().optional().nullable(),
@@ -413,13 +416,32 @@ paymentRouter.post(
       const parsed = proofSchema.safeParse(req.body);
       if (!parsed.success) {
         res.status(400).json({
-          error: 'Validation failed: transactionReference is required.',
+          error: 'Transaction ID / Payment Reference (at least 4 characters) is required alongside your screenshot.',
           details: parsed.error.flatten(),
         });
         return;
       }
 
       const data = parsed.data;
+      const normalizedRef = data.transactionReference.trim().toUpperCase();
+
+      // Duplicate Receipt / Reference Guard: automatically block reused transaction codes across bookings
+      const duplicatePayment = await prisma.payment.findFirst({
+        where: {
+          transactionReference: { equals: normalizedRef, mode: 'insensitive' },
+          status: { not: 'REJECTED' },
+          bookingId: { not: booking.id },
+          booking: { venueId: booking.venueId },
+        },
+        select: { id: true, booking: { select: { referenceCode: true } } },
+      });
+
+      if (duplicatePayment) {
+        res.status(409).json({
+          error: `Duplicate transaction reference "${normalizedRef}": this receipt code has already been submitted for another booking. Please enter your unique payment reference.`,
+        });
+        return;
+      }
       let buffer: Buffer | null = null;
       let originalFilename = `proof-${booking.referenceCode}.png`;
 
@@ -450,7 +472,7 @@ paymentRouter.post(
             amount: booking.depositAmount,
             currency: booking.venue.currency,
             proofReceiptUrl: uploadedReceipt?.url || null,
-            transactionReference: data.transactionReference.trim(),
+            transactionReference: normalizedRef,
             senderName: data.senderName.trim(),
             merchantReviewNotes: data.notes || null,
           },
@@ -486,10 +508,20 @@ paymentRouter.post(
         ipAddress: req.ip,
       });
 
+      // Instant Admin Alert (Brevo Email + WhatsApp deep link) the second proof is uploaded
+      const adminAlert = await sendAdminBookingProofAlert({
+        booking: updatedBooking,
+        payment,
+        proofReceiptUrl: uploadedReceipt?.url || null,
+        transactionReference: normalizedRef,
+        paymentMethodLabel: data.paymentMethodLabel.toUpperCase(),
+      });
+
       res.status(201).json({
         payment,
         booking: updatedBooking,
         receiptAsset: uploadedReceipt,
+        adminAlert,
       });
     } catch (err) {
       console.error('Proof of payment upload error:', err);
