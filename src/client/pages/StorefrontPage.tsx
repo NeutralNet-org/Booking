@@ -19,7 +19,6 @@ import {
 import { API_BASE, apiFetch } from '../lib/api';
 import { calculateServiceDeposit } from '../../shared/depositEngine';
 import { BookingWizardModal, WizardService, WizardStaff } from '../components/BookingWizardModal';
-import { AiConciergeWidget } from '../components/AiConciergeWidget';
 import { VenueShowcaseMedia } from '../components/VenueShowcaseMedia';
 import { VenueReviewsCarousel } from '../components/VenueReviewsCarousel';
 import { VenueThemeLoader } from '../components/VenueThemeLoader';
@@ -500,14 +499,8 @@ export const StorefrontPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Providers & AI Concierge Sidebar */}
+        {/* Providers & Location Sidebar */}
         <div className="space-y-6">
-          <AiConciergeWidget
-            venueId={venue.id}
-            venueName={venue.name}
-            onSelectRecommendedService={(serviceId) => openBookingWizard(serviceId)}
-          />
-
           <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800">
             <h3 className="text-base font-bold text-white mb-4 flex items-center gap-2">
               <UserCheck className="w-4 h-4 v-accent-text" />

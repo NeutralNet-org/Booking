@@ -9,6 +9,7 @@ interface Props {
 export const VenueReviewsCarousel: React.FC<Props> = ({ reviews }) => {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [paused, setPaused] = useState(false);
+  const [brokenAvatars, setBrokenAvatars] = useState<Record<string, boolean>>({});
 
   const scrollByCard = useCallback((dir: 'next' | 'prev') => {
     const el = trackRef.current;
@@ -92,11 +93,12 @@ export const VenueReviewsCarousel: React.FC<Props> = ({ reviews }) => {
               key={rev.id}
               className="shrink-0 w-[265px] sm:w-[315px] md:w-[340px] snap-start flex items-start gap-3 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800"
             >
-              {rev.avatarUrl ? (
+              {rev.avatarUrl && !brokenAvatars[rev.id] ? (
                 <img
                   src={rev.avatarUrl}
                   alt={rev.authorName}
                   loading="lazy"
+                  onError={() => setBrokenAvatars((prev) => ({ ...prev, [rev.id]: true }))}
                   className="w-9 h-9 rounded-full object-cover border border-slate-700 shrink-0 mt-0.5"
                 />
               ) : (
