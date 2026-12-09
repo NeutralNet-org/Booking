@@ -14,6 +14,8 @@ import {
   Star,
   Video,
   Send,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { apiFetch, getAbsoluteApiUrl } from '../lib/api';
 import {
@@ -106,6 +108,11 @@ export const VenueSettingsStudio: React.FC<Props> = ({ venue, onVenueSaved }) =>
   const [testEmailTo, setTestEmailTo] = useState('');
   const [testingEmail, setTestingEmail] = useState(false);
   const [emailTestResult, setEmailTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [revealedSecrets, setRevealedSecrets] = useState<Record<string, boolean>>({});
+
+  const toggleSecret = (key: string) => {
+    setRevealedSecrets((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const handleCopy = (val: string, key: string) => {
     navigator.clipboard.writeText(val);
@@ -886,18 +893,28 @@ export const VenueSettingsStudio: React.FC<Props> = ({ venue, onVenueSaved }) =>
                       placeholder="pk_live_..."
                       className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-white font-mono"
                     />
-                    <input
-                      type="password"
-                      value={paySettings.paystack.liveSecretKey || ''}
-                      onChange={(e) =>
-                        setPaySettings({
-                          ...paySettings,
-                          paystack: { ...paySettings.paystack, liveSecretKey: e.target.value },
-                        })
-                      }
-                      placeholder="sk_live_..."
-                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-white font-mono"
-                    />
+                    <div className="relative">
+                      <input
+                        type={revealedSecrets.paystackLive ? 'text' : 'password'}
+                        value={paySettings.paystack.liveSecretKey || ''}
+                        onChange={(e) =>
+                          setPaySettings({
+                            ...paySettings,
+                            paystack: { ...paySettings.paystack, liveSecretKey: e.target.value },
+                          })
+                        }
+                        placeholder="sk_live_..."
+                        className="w-full pl-3 pr-9 py-2 rounded-lg bg-slate-900 border border-slate-800 text-white font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => toggleSecret('paystackLive')}
+                        aria-label={revealedSecrets.paystackLive ? 'Hide live secret key' : 'Show live secret key'}
+                        className="absolute right-2.5 top-2 text-slate-400 hover:text-white transition"
+                      >
+                        {revealedSecrets.paystackLive ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
                   </div>
 
                   <div
@@ -921,18 +938,28 @@ export const VenueSettingsStudio: React.FC<Props> = ({ venue, onVenueSaved }) =>
                       placeholder="pk_test_... (optional — blank uses built-in simulator)"
                       className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-white font-mono"
                     />
-                    <input
-                      type="password"
-                      value={paySettings.paystack.testSecretKey || ''}
-                      onChange={(e) =>
-                        setPaySettings({
-                          ...paySettings,
-                          paystack: { ...paySettings.paystack, testSecretKey: e.target.value },
-                        })
-                      }
-                      placeholder="sk_test_..."
-                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-white font-mono"
-                    />
+                    <div className="relative">
+                      <input
+                        type={revealedSecrets.paystackTest ? 'text' : 'password'}
+                        value={paySettings.paystack.testSecretKey || ''}
+                        onChange={(e) =>
+                          setPaySettings({
+                            ...paySettings,
+                            paystack: { ...paySettings.paystack, testSecretKey: e.target.value },
+                          })
+                        }
+                        placeholder="sk_test_..."
+                        className="w-full pl-3 pr-9 py-2 rounded-lg bg-slate-900 border border-slate-800 text-white font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => toggleSecret('paystackTest')}
+                        aria-label={revealedSecrets.paystackTest ? 'Hide test secret key' : 'Show test secret key'}
+                        className="absolute right-2.5 top-2 text-slate-400 hover:text-white transition"
+                      >
+                        {revealedSecrets.paystackTest ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -1051,22 +1078,32 @@ export const VenueSettingsStudio: React.FC<Props> = ({ venue, onVenueSaved }) =>
                   placeholder={paySettings.mpesa.provider === 'PAYHERO' ? 'PayHero Channel ID' : 'Till / Paybill Shortcode'}
                   className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white"
                 />
-                <input
-                  type="password"
-                  value={paySettings.mpesa.payheroApiKey || paySettings.mpesa.consumerSecret || ''}
-                  onChange={(e) =>
-                    setPaySettings({
-                      ...paySettings,
-                      mpesa: {
-                        ...paySettings.mpesa,
-                        payheroApiKey: e.target.value,
-                        consumerSecret: e.target.value,
-                      },
-                    })
-                  }
-                  placeholder={paySettings.mpesa.provider === 'PAYHERO' ? 'PayHero Basic Auth Token' : 'Daraja Consumer Secret'}
-                  className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white"
-                />
+                <div className="relative">
+                  <input
+                    type={revealedSecrets.mpesaSecret ? 'text' : 'password'}
+                    value={paySettings.mpesa.payheroApiKey || paySettings.mpesa.consumerSecret || ''}
+                    onChange={(e) =>
+                      setPaySettings({
+                        ...paySettings,
+                        mpesa: {
+                          ...paySettings.mpesa,
+                          payheroApiKey: e.target.value,
+                          consumerSecret: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder={paySettings.mpesa.provider === 'PAYHERO' ? 'PayHero Basic Auth Token' : 'Daraja Consumer Secret'}
+                    className="w-full pl-3 pr-9 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => toggleSecret('mpesaSecret')}
+                    aria-label={revealedSecrets.mpesaSecret ? 'Hide M-Pesa secret' : 'Show M-Pesa secret'}
+                    className="absolute right-2.5 top-2 text-slate-400 hover:text-white transition"
+                  >
+                    {revealedSecrets.mpesaSecret ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -1100,18 +1137,28 @@ export const VenueSettingsStudio: React.FC<Props> = ({ venue, onVenueSaved }) =>
                     placeholder="pk_live_... or pk_test_..."
                     className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-white font-mono"
                   />
-                  <input
-                    type="password"
-                    value={paySettings.stripe.secretKey || ''}
-                    onChange={(e) =>
-                      setPaySettings({
-                        ...paySettings,
-                        stripe: { ...paySettings.stripe, secretKey: e.target.value },
-                      })
-                    }
-                    placeholder="sk_live_... or sk_test_..."
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-white font-mono"
-                  />
+                  <div className="relative">
+                    <input
+                      type={revealedSecrets.stripeSecret ? 'text' : 'password'}
+                      value={paySettings.stripe.secretKey || ''}
+                      onChange={(e) =>
+                        setPaySettings({
+                          ...paySettings,
+                          stripe: { ...paySettings.stripe, secretKey: e.target.value },
+                        })
+                      }
+                      placeholder="sk_live_... or sk_test_..."
+                      className="w-full pl-2.5 pr-8 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-white font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => toggleSecret('stripeSecret')}
+                      aria-label={revealedSecrets.stripeSecret ? 'Hide Stripe secret key' : 'Show Stripe secret key'}
+                      className="absolute right-2 top-1.5 text-slate-400 hover:text-white transition"
+                    >
+                      {revealedSecrets.stripeSecret ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -1143,18 +1190,28 @@ export const VenueSettingsStudio: React.FC<Props> = ({ venue, onVenueSaved }) =>
                     placeholder="PayPal Client ID"
                     className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-white font-mono"
                   />
-                  <input
-                    type="password"
-                    value={paySettings.paypal.secret || ''}
-                    onChange={(e) =>
-                      setPaySettings({
-                        ...paySettings,
-                        paypal: { ...paySettings.paypal, secret: e.target.value },
-                      })
-                    }
-                    placeholder="PayPal Secret"
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-white font-mono"
-                  />
+                  <div className="relative">
+                    <input
+                      type={revealedSecrets.paypalSecret ? 'text' : 'password'}
+                      value={paySettings.paypal.secret || ''}
+                      onChange={(e) =>
+                        setPaySettings({
+                          ...paySettings,
+                          paypal: { ...paySettings.paypal, secret: e.target.value },
+                        })
+                      }
+                      placeholder="PayPal Secret"
+                      className="w-full pl-2.5 pr-8 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-white font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => toggleSecret('paypalSecret')}
+                      aria-label={revealedSecrets.paypalSecret ? 'Hide PayPal secret' : 'Show PayPal secret'}
+                      className="absolute right-2 top-1.5 text-slate-400 hover:text-white transition"
+                    >
+                      {revealedSecrets.paypalSecret ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -1433,13 +1490,23 @@ export const VenueSettingsStudio: React.FC<Props> = ({ venue, onVenueSaved }) =>
                     placeholder="SMTP Username"
                     className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white"
                   />
-                  <input
-                    type="password"
-                    value={smtpPass}
-                    onChange={(e) => setSmtpPass(e.target.value)}
-                    placeholder="SMTP Password / App Password"
-                    className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white"
-                  />
+                  <div className="relative">
+                    <input
+                      type={revealedSecrets.smtpPass ? 'text' : 'password'}
+                      value={smtpPass}
+                      onChange={(e) => setSmtpPass(e.target.value)}
+                      placeholder="SMTP Password / App Password"
+                      className="w-full pl-3 pr-9 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => toggleSecret('smtpPass')}
+                      aria-label={revealedSecrets.smtpPass ? 'Hide SMTP password' : 'Show SMTP password'}
+                      className="absolute right-2.5 top-2 text-slate-400 hover:text-white transition"
+                    >
+                      {revealedSecrets.smtpPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
