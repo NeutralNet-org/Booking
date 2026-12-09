@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { calculateServiceDeposit } from '../../shared/depositEngine';
-import { applyVenueServiceOrder, formatVenueCurrency } from '../../shared/venueThemes';
+import { applyVenueServiceOrder, formatVenueCurrency, STOCK_BOOKING_MEDIA } from '../../shared/venueThemes';
+import { ImageUploadWidget } from './ImageUploadWidget';
 
 export interface CategoryItem {
   id: string;
@@ -661,34 +662,39 @@ export const ServiceCatalogManager: React.FC<Props> = ({
                 </div>
               </div>
 
-              {/* Cloudinary Image Upload */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs text-slate-300 mb-1">
-                    Service Image URL or Upload to Cloudinary
-                  </label>
-                  <input
-                    type="text"
-                    value={srvImageUrl}
-                    onChange={(e) => setSrvImageUrl(e.target.value)}
-                    placeholder="https://res.cloudinary.com/..."
-                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-300 mb-1">
-                    Upload Image File (Auto WebP/AVIF)
-                  </label>
-                  <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-950 border border-dashed border-slate-700 text-xs text-brand-300 cursor-pointer hover:border-brand-500">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{srvImageBase64 ? 'Image staged for Cloudinary' : 'Choose Image'}</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageFileChange}
-                      className="hidden"
-                    />
-                  </label>
+              {/* Cloudinary Service Image Upload + Stock Photo Quick-Pick */}
+              <div className="space-y-2.5">
+                <ImageUploadWidget
+                  label="Service Photograph (Cloudinary CDN)"
+                  folder="services"
+                  currentImageUrl={srvImageUrl}
+                  onUploadSuccess={(url) => {
+                    setSrvImageUrl(url);
+                    setSrvImageBase64(null);
+                  }}
+                  aspectClass="aspect-video max-h-40"
+                />
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                  <span className="text-[10px] text-slate-400 shrink-0 mr-1">Quick Stock:</span>
+                  {Object.values(STOCK_BOOKING_MEDIA)
+                    .flatMap((g) => g.services)
+                    .slice(0, 10)
+                    .map((st, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          setSrvImageUrl(st.imageUrl);
+                          setSrvImageBase64(null);
+                        }}
+                        title={st.title}
+                        className={`w-10 h-10 rounded-lg overflow-hidden border shrink-0 ${
+                          srvImageUrl === st.imageUrl ? 'border-emerald-500 ring-2 ring-emerald-500/40' : 'border-slate-800'
+                        }`}
+                      >
+                        <img src={st.imageUrl} alt={st.title} className="w-full h-full object-cover" />
+                      </button>
+                    ))}
                 </div>
               </div>
 

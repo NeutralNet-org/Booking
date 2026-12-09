@@ -3,7 +3,12 @@ import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { Sparkles, Lock, Mail, User, Phone, ArrowRight, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useAuth, AuthUser } from '../context/AuthContext';
-import { applyVenueTheme, resolveVenueThemeId } from '../../shared/venueThemes';
+import {
+  applyVenueTheme,
+  cacheVenueTheme,
+  getVenueThemeDefinition,
+  resolveVenueThemeId,
+} from '../../shared/venueThemes';
 
 interface BrandedVenueInfo {
   id: string;
@@ -43,7 +48,9 @@ export const AuthPage: React.FC = () => {
     apiFetch<{ venue: BrandedVenueInfo }>(`/venues/slug/${venueSlug}`)
       .then((res) => {
         setBrandedVenue(res.venue);
-        applyVenueTheme(resolveVenueThemeId(res.venue));
+        const resolved = resolveVenueThemeId(res.venue);
+        applyVenueTheme(resolved);
+        cacheVenueTheme(res.venue.slug, resolved);
       })
       .catch(() => {
         applyVenueTheme('luxe-dark');
@@ -68,7 +75,13 @@ export const AuthPage: React.FC = () => {
       });
 
       login(res.token, res.user);
-      navigate(brandedVenue ? `/composer?venueId=${brandedVenue.id}` : '/composer');
+      if (res.user.role === 'SUPER_ADMIN') {
+        navigate(brandedVenue ? `/admin/dashboard?venueId=${brandedVenue.id}` : '/admin/venues');
+      } else if (res.user.role === 'STAFF') {
+        navigate('/admin/bookings');
+      } else {
+        navigate('/admin/dashboard');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed');
     } finally {
@@ -76,8 +89,15 @@ export const AuthPage: React.FC = () => {
     }
   };
 
+  const activeThemeId = brandedVenue ? resolveVenueThemeId(brandedVenue) : 'luxe-dark';
+  const activeThemeDef = getVenueThemeDefinition(activeThemeId);
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-center items-center px-4 py-12">
+    <div
+      data-venue-theme={activeThemeId}
+      data-theme-mode={activeThemeDef.isLight ? 'light' : 'dark'}
+      className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-center items-center px-4 py-12"
+    >
       <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl">
         <div className="flex items-center justify-between mb-6">
           {brandedVenue ? (

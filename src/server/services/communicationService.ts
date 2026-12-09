@@ -2,6 +2,7 @@ import nodemailer from 'nodemailer';
 import dotenv from 'dotenv';
 import { prisma } from '../lib/prisma';
 import { recordAuditLog } from '../lib/audit';
+import { getPlatformDefaults, PlatformDefaultsConfig } from './platformDefaultsService';
 import {
   formatVenueCurrency,
   getEffectiveVenueCurrency,
@@ -59,6 +60,92 @@ function sanitizeDisplayName(name?: string): string {
   return (name || 'Booking Studio').replace(/[\r\n"<>]/g, '').trim() || 'Booking Studio';
 }
 
+export function resolveEmailProviderFromConfig(defaults?: PlatformDefaultsConfig | null): {
+  mode: 'brevo_api' | 'resend_api' | 'platform_smtp' | 'none';
+  label: string;
+  host: string;
+  port: number;
+  user: string | null;
+  configured: boolean;
+  apiKey?: string;
+  senderName: string;
+  senderEmail: string;
+  smtpPass?: string;
+} {
+  const b = defaults?.brevo;
+  const senderName = sanitizeDisplayName(b?.emailName || process.env.EMAIL_FROM_NAME || 'Have Your Business Online');
+  const senderEmail = extractBareEmail(
+    b?.fromEmail || b?.smtpUser || process.env.SMTP_FROM || process.env.SMTP_USER || process.env.EMAIL_FROM
+  );
+
+  // 1. SuperAdmin Plug & Play Brevo HTTPS API Key (or env BREVO_API_KEY)
+  const brevoApiKey = (b?.enabled !== false && b?.apiKey?.trim()) || process.env.BREVO_API_KEY?.trim() || '';
+  if (brevoApiKey) {
+    return {
+      mode: 'brevo_api',
+      label: 'Brevo HTTPS API (Port 443)',
+      host: 'api.brevo.com',
+      port: 443,
+      user: senderEmail,
+      configured: true,
+      apiKey: brevoApiKey,
+      senderName,
+      senderEmail,
+    };
+  }
+
+  // 2. Resend HTTPS API (env fallback)
+  if (process.env.RESEND_API_KEY && process.env.RESEND_API_KEY.trim()) {
+    return {
+      mode: 'resend_api',
+      label: 'Resend HTTPS API (Port 443)',
+      host: 'api.resend.com',
+      port: 443,
+      user: senderEmail,
+      configured: true,
+      apiKey: process.env.RESEND_API_KEY.trim(),
+      senderName,
+      senderEmail,
+    };
+  }
+
+  // 3. SuperAdmin Plug & Play Brevo SMTP (or env SMTP_*)
+  const smtpHost = (b?.enabled !== false && b?.smtpHost?.trim()) || process.env.SMTP_HOST || '';
+  const smtpUser = (b?.enabled !== false && b?.smtpUser?.trim()) || process.env.SMTP_USER || '';
+  const smtpPass = (b?.enabled !== false && b?.smtpPass) || process.env.SMTP_PASS || '';
+  const smtpPort = Number((b?.enabled !== false && b?.smtpPort) || process.env.SMTP_PORT || 587);
+
+  if (smtpHost && smtpUser && smtpPass) {
+    return {
+      mode: 'platform_smtp',
+      label: 'Brevo / Nodemailer SMTP Relay',
+      host: smtpHost,
+      port: smtpPort,
+      user: smtpUser,
+      configured: true,
+      senderName,
+      senderEmail,
+      smtpPass,
+    };
+  }
+
+  return {
+    mode: 'none',
+    label: 'Standby (JSON Fallback)',
+    host: smtpHost || 'Not set',
+    port: smtpPort,
+    user: smtpUser || null,
+    configured: false,
+    senderName,
+    senderEmail,
+  };
+}
+
+export async function getActiveEmailProviderAsync() {
+  const defaults = await getPlatformDefaults();
+  return resolveEmailProviderFromConfig(defaults);
+}
+
 export function getActiveEmailProvider(): {
   mode: 'brevo_api' | 'resend_api' | 'platform_smtp' | 'none';
   label: string;
@@ -67,45 +154,7 @@ export function getActiveEmailProvider(): {
   user: string | null;
   configured: boolean;
 } {
-  const user = extractBareEmail(process.env.SMTP_USER || process.env.EMAIL_FROM);
-  if (process.env.BREVO_API_KEY && process.env.BREVO_API_KEY.trim()) {
-    return {
-      mode: 'brevo_api',
-      label: 'Brevo HTTPS API (Port 443)',
-      host: 'api.brevo.com',
-      port: 443,
-      user,
-      configured: true,
-    };
-  }
-  if (process.env.RESEND_API_KEY && process.env.RESEND_API_KEY.trim()) {
-    return {
-      mode: 'resend_api',
-      label: 'Resend HTTPS API (Port 443)',
-      host: 'api.resend.com',
-      port: 443,
-      user,
-      configured: true,
-    };
-  }
-  if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
-    return {
-      mode: 'platform_smtp',
-      label: 'Nodemailer SMTP Relay',
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT || 465),
-      user: process.env.SMTP_USER,
-      configured: true,
-    };
-  }
-  return {
-    mode: 'none',
-    label: 'Standby (JSON Fallback)',
-    host: process.env.SMTP_HOST || 'Not set',
-    port: Number(process.env.SMTP_PORT || 465),
-    user: process.env.SMTP_USER || null,
-    configured: false,
-  };
+  return resolveEmailProviderFromConfig(null);
 }
 
 export async function verifyEmailConnection(): Promise<{
@@ -120,13 +169,13 @@ export async function verifyEmailConnection(): Promise<{
   errorMessage?: string;
 }> {
   const start = Date.now();
-  const active = getActiveEmailProvider();
+  const active = await getActiveEmailProviderAsync();
 
   if (active.mode === 'brevo_api') {
     try {
       const res = await fetch('https://api.brevo.com/v3/account', {
         headers: {
-          'api-key': process.env.BREVO_API_KEY!.trim(),
+          'api-key': active.apiKey!,
           accept: 'application/json',
         },
         signal: AbortSignal.timeout(10000),
@@ -172,7 +221,7 @@ export async function verifyEmailConnection(): Promise<{
   if (active.mode === 'resend_api') {
     try {
       const res = await fetch('https://api.resend.com/domains', {
-        headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}` },
+        headers: { Authorization: `Bearer ${active.apiKey!}` },
         signal: AbortSignal.timeout(10000),
       });
       if (!res.ok) {
@@ -225,8 +274,8 @@ export async function verifyEmailConnection(): Promise<{
         greetingTimeout: 10000,
         socketTimeout: 12000,
         auth: {
-          user: process.env.SMTP_USER,
-          pass: process.env.SMTP_PASS,
+          user: active.user,
+          pass: active.smtpPass,
         },
       } as any);
       await transport.verify();
@@ -246,7 +295,7 @@ export async function verifyEmailConnection(): Promise<{
         host: active.host,
         port: active.port,
         user: active.user,
-        hasCredentials: Boolean(process.env.SMTP_PASS),
+        hasCredentials: Boolean(active.smtpPass),
         latencyMs: Date.now() - start,
         errorCode: err?.code || 'SMTP_ERROR',
         errorMessage: err?.message || 'SMTP verification failed',
@@ -263,7 +312,7 @@ export async function verifyEmailConnection(): Promise<{
     hasCredentials: false,
     latencyMs: Date.now() - start,
     errorCode: 'EMAIL_UNCONFIGURED',
-    errorMessage: 'Set BREVO_API_KEY, RESEND_API_KEY, or SMTP credentials in Render env variables.',
+    errorMessage: 'Configure Platform Default Brevo API Key in SuperAdmin Status / Platform Defaults (or Render env vars).',
   };
 }
 
@@ -408,20 +457,21 @@ async function dispatchBrandedEmail(params: {
     }
   }
 
-  const platformSenderEmail = extractBareEmail(process.env.SMTP_USER || process.env.EMAIL_FROM);
-  const active = getActiveEmailProvider();
+  const active = await getActiveEmailProviderAsync();
+  const effectiveSenderName = sanitizeDisplayName(emailCfg.fromName || venue?.name || active.senderName);
+  const platformSenderEmail = active.senderEmail;
 
   // 2. Brevo HTTPS API (Port 443 — works reliably on Render Free Tier + preserves .ics attachments!)
-  if (active.mode === 'brevo_api') {
+  if (active.mode === 'brevo_api' && active.apiKey) {
     const res = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
       headers: {
-        'api-key': process.env.BREVO_API_KEY!.trim(),
+        'api-key': active.apiKey,
         'content-type': 'application/json',
         accept: 'application/json',
       },
       body: JSON.stringify({
-        sender: { name: displayName, email: platformSenderEmail },
+        sender: { name: effectiveSenderName, email: platformSenderEmail },
         to: [{ email: params.to }],
         ...(replyTo ? { replyTo: { email: replyTo } } : {}),
         subject: params.subject,
@@ -443,15 +493,15 @@ async function dispatchBrandedEmail(params: {
   }
 
   // 3. Resend HTTPS API (Port 443 — preserves .ics attachments!)
-  if (active.mode === 'resend_api') {
+  if (active.mode === 'resend_api' && active.apiKey) {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`,
+        Authorization: `Bearer ${active.apiKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: `"${displayName}" <${platformSenderEmail}>`,
+        from: `"${effectiveSenderName}" <${platformSenderEmail}>`,
         to: [params.to],
         ...(replyTo ? { reply_to: replyTo } : {}),
         subject: params.subject,
@@ -472,9 +522,9 @@ async function dispatchBrandedEmail(params: {
     return { provider: 'resend-https', messageId: json.id || `resend-${Date.now()}` };
   }
 
-  // 4. Platform Nodemailer SMTP (with IPv4 forcing + JSON transport fallback for offline tests)
+  // 4. Platform Nodemailer SMTP (Plug & Play Brevo SMTP or Env SMTP, IPv4 forced)
   const mailOptions = {
-    from: `"${displayName}" <${platformSenderEmail}>`,
+    from: `"${effectiveSenderName}" <${platformSenderEmail}>`,
     replyTo,
     to: params.to,
     subject: params.subject,
@@ -496,15 +546,15 @@ async function dispatchBrandedEmail(params: {
 
   if (active.mode === 'platform_smtp') {
     try {
-      const port = Number(process.env.SMTP_PORT || 465);
+      const port = active.port;
       const smtpTransport = nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
+        host: active.host,
         port,
         secure: port === 465,
         family: 4,
         auth: {
-          user: process.env.SMTP_USER,
-          pass: process.env.SMTP_PASS,
+          user: active.user,
+          pass: active.smtpPass,
         },
         connectionTimeout: 5000,
         greetingTimeout: 5000,
@@ -537,7 +587,7 @@ export async function sendDiagnosticTestEmail(toEmail: string): Promise<{
   errorMessage?: string;
 }> {
   const start = Date.now();
-  const active = getActiveEmailProvider();
+  const active = await getActiveEmailProviderAsync();
   try {
     const res = await dispatchBrandedEmail({
       to: toEmail,

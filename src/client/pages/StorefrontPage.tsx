@@ -14,6 +14,7 @@ import {
   X,
   ZoomIn,
   Download,
+  ExternalLink,
 } from 'lucide-react';
 import { API_BASE, apiFetch } from '../lib/api';
 import { calculateServiceDeposit } from '../../shared/depositEngine';
@@ -21,11 +22,15 @@ import { BookingWizardModal, WizardService, WizardStaff } from '../components/Bo
 import { AiConciergeWidget } from '../components/AiConciergeWidget';
 import { VenueShowcaseMedia } from '../components/VenueShowcaseMedia';
 import { VenueReviewsCarousel } from '../components/VenueReviewsCarousel';
+import { VenueThemeLoader } from '../components/VenueThemeLoader';
 import {
   applyVenueTheme,
   applyVenueServiceOrder,
+  cacheVenueTheme,
   extractVenueExperienceConfig,
   formatVenueCurrency,
+  getVenueThemeDefinition,
+  resolveGoogleMapsEmbed,
 } from '../../shared/venueThemes';
 
 interface StorefrontVenue {
@@ -43,6 +48,7 @@ interface StorefrontVenue {
   whatsappPhone: string;
   contactEmail?: string;
   logoUrl?: string;
+  coverImageUrl?: string | null;
   themeConfig?: Record<string, any>;
   paymentInstructions?: Record<string, any>;
   address?: string;
@@ -56,6 +62,10 @@ export const StorefrontPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const [venue, setVenue] = useState<StorefrontVenue | null>(null);
+  const [platformDefaults, setPlatformDefaults] = useState<{
+    tawkTo?: { enabled: boolean; propertyId: string; widgetId: string };
+    defaultAnnouncement?: string;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,15 +84,57 @@ export const StorefrontPage: React.FC = () => {
   useEffect(() => {
     if (!slug) return;
     setLoading(true);
-    apiFetch<{ venue: StorefrontVenue }>(`/venues/slug/${slug}`)
+    setWizardOpen(false);
+    apiFetch<{ venue: StorefrontVenue; platformDefaults?: any }>(`/venues/slug/${slug}`)
       .then((res) => {
         setVenue(res.venue);
+        setPlatformDefaults(res.platformDefaults || null);
         const exp = extractVenueExperienceConfig(res.venue);
         applyVenueTheme(exp.themeId);
+        cacheVenueTheme(res.venue.slug, exp.themeId);
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Storefront not found'))
       .finally(() => setLoading(false));
   }, [slug]);
+
+  // Tawk.to Live Chat Injection (Venue override -> Platform Default Fallback -> Cleanup on route leave)
+  useEffect(() => {
+    if (!venue) return;
+    const exp = extractVenueExperienceConfig(venue);
+    const useVenueOwn = exp.tawkToEnabled && Boolean(exp.tawkToPropertyId);
+    const usePlatformDefault =
+      !useVenueOwn &&
+      exp.usePlatformTawkFallback &&
+      Boolean(platformDefaults?.tawkTo?.enabled && platformDefaults?.tawkTo?.propertyId);
+
+    const propertyId = useVenueOwn
+      ? exp.tawkToPropertyId
+      : usePlatformDefault
+        ? platformDefaults!.tawkTo!.propertyId
+        : '';
+    const widgetId = useVenueOwn
+      ? exp.tawkToWidgetId || 'default'
+      : platformDefaults?.tawkTo?.widgetId || 'default';
+
+    if (!propertyId) return;
+
+    const scriptId = 'bwc-tawk-script';
+    const existing = document.getElementById(scriptId);
+    if (existing) existing.remove();
+
+    const s1 = document.createElement('script');
+    s1.id = scriptId;
+    s1.async = true;
+    s1.src = `https://embed.tawk.to/${propertyId}/${widgetId}`;
+    s1.charset = 'UTF-8';
+    s1.setAttribute('crossorigin', '*');
+    document.head.appendChild(s1);
+
+    return () => {
+      const el = document.getElementById(scriptId);
+      if (el) el.remove();
+    };
+  }, [venue?.id, platformDefaults?.tawkTo?.propertyId, platformDefaults?.tawkTo?.enabled]);
 
   // Verify Paystack deposit redirect (?paystack_ref=... or ?reference=... or ?trxref=...)
   useEffect(() => {
@@ -115,12 +167,7 @@ export const StorefrontPage: React.FC = () => {
   }, []);
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-slate-950 text-slate-300 flex flex-col items-center justify-center gap-3">
-        <div className="w-8 h-8 border-2 border-brand-500 border-t-transparent rounded-full animate-spin" />
-        <span className="text-xs font-mono">Loading booking storefront...</span>
-      </div>
-    );
+    return <VenueThemeLoader venueSlug={slug} message="Loading booking storefront..." />;
   }
 
   if (error || !venue) {
@@ -146,8 +193,18 @@ export const StorefrontPage: React.FC = () => {
   }
 
   const exp = extractVenueExperienceConfig(venue);
+  const themeDef = getVenueThemeDefinition(exp.themeId);
   const effCurrency = exp.operatingCurrency;
   const orderedServices = applyVenueServiceOrder(venue.services || [], exp.serviceOrder);
+  const effectiveMarqueeText =
+    exp.marqueeEnabled && exp.marqueeText
+      ? exp.marqueeText
+      : platformDefaults?.defaultAnnouncement?.trim() || '';
+  const mapInfo = resolveGoogleMapsEmbed(exp.googleMapsUrl, [
+    venue.address,
+    venue.city,
+    venue.country,
+  ]);
 
   const openBookingWizard = (serviceId?: string, staffId?: string) => {
     setWizardServiceId(serviceId || orderedServices[0]?.id);
@@ -162,12 +219,16 @@ export const StorefrontPage: React.FC = () => {
   const whatsappUrl = `https://wa.me/${cleanPhone}?text=${whatsappMessage}`;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <div
+      data-venue-theme={exp.themeId}
+      data-theme-mode={themeDef.isLight ? 'light' : 'dark'}
+      className="min-h-screen bg-slate-950 text-slate-100 flex flex-col"
+    >
       {/* 1. Lively Non-Sticky Left-to-Right Moving Announcement Banner */}
-      {exp.marqueeEnabled && exp.marqueeText && (
+      {effectiveMarqueeText && (
         <div className="hybo-marquee-wrap overflow-hidden v-accent-bg py-2 text-[11px] sm:text-xs font-bold tracking-wide">
           <div className="hybo-marquee-track">
-            <span className="px-6">{exp.marqueeText}</span>
+            <span className="px-6">{effectiveMarqueeText}</span>
           </div>
         </div>
       )}
@@ -263,18 +324,29 @@ export const StorefrontPage: React.FC = () => {
         </div>
       )}
 
-      {/* 3. Hero Banner */}
-      <section className="py-12 px-4 sm:px-6 border-b border-slate-800 bg-slate-900/60">
-        <div className="max-w-6xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 v-accent-text text-xs font-semibold mb-4">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>
-              {venue.depositValue > 0
-                ? 'Deposit-Protected Appointments • Real-Time Availability'
-                : 'Instant Online Scheduling • Zero Booking Fee'}
-            </span>
-          </div>
-          <h2 className="text-3xl sm:text-5xl font-bold text-white mb-3 leading-tight">
+      {/* 3. Visual Hero Banner (Supports Uploaded Hero Photography + Clean Layout — No Deposit-Protected Pill) */}
+      <section
+        className={`relative border-b border-slate-800 overflow-hidden ${
+          venue.coverImageUrl ? 'min-h-[340px] sm:min-h-[420px] flex items-end' : 'py-12 bg-slate-900/60'
+        }`}
+      >
+        {venue.coverImageUrl && (
+          <>
+            <img
+              src={venue.coverImageUrl}
+              alt={venue.name}
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/50 to-black/25" />
+          </>
+        )}
+
+        <div
+          className={`relative z-10 max-w-6xl w-full mx-auto px-4 sm:px-6 ${
+            venue.coverImageUrl ? 'py-12 hero-photo-overlay' : ''
+          }`}
+        >
+          <h2 className="text-3xl sm:text-5xl font-bold text-white mb-3 leading-tight max-w-4xl">
             {venue.tagline || venue.name}
           </h2>
           {venue.description && (
@@ -283,14 +355,14 @@ export const StorefrontPage: React.FC = () => {
             </p>
           )}
 
-          <div className="flex flex-wrap items-center gap-5 text-xs text-slate-400">
+          <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300">
             {(venue.address || venue.city || venue.country) && (
               <span className="flex items-center gap-1.5">
                 <MapPin className="w-4 h-4 v-accent-text shrink-0" />
                 {[venue.address, venue.city, venue.country].filter(Boolean).join(', ')}
               </span>
             )}
-            <span className="flex items-center gap-1.5 text-amber-400">
+            <span className="flex items-center gap-1.5 text-amber-300">
               <ShieldAlert className="w-4 h-4 shrink-0" />
               {venue.cancellationWindowHrs}h Cancellation Policy •{' '}
               {venue.depositValue <= 0
@@ -476,6 +548,39 @@ export const StorefrontPage: React.FC = () => {
             </div>
           </div>
 
+          {mapInfo && (
+            <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                  <MapPin className="w-4 h-4 v-accent-text" />
+                  Find Us
+                </h3>
+                <a
+                  href={mapInfo.openUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[11px] v-accent-text hover:underline font-semibold inline-flex items-center gap-1"
+                >
+                  Directions <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+              {(venue.address || venue.city || venue.country) && (
+                <p className="text-[11px] text-slate-400">
+                  {[venue.address, venue.city, venue.country].filter(Boolean).join(', ')}
+                </p>
+              )}
+              <div className="rounded-xl overflow-hidden border border-slate-800 h-44">
+                <iframe
+                  title={`${venue.name} location map`}
+                  src={mapInfo.embedUrl}
+                  className="w-full h-full border-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              </div>
+            </div>
+          )}
+
           {venue.cancellationPolicy && (
             <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 text-xs text-slate-400 space-y-1.5">
               <div className="font-bold text-white">Cancellation &amp; Deposit Policy</div>
@@ -551,6 +656,7 @@ export const StorefrontPage: React.FC = () => {
           showHealthDisclaimer={exp.showHealthDisclaimer}
           providerLabel={exp.providerLabel}
           paymentInstructions={venue.paymentInstructions}
+          allowedPaymentGateways={exp.allowedPaymentGateways}
           services={orderedServices}
           staffMembers={venue.staffMembers}
           initialServiceId={wizardServiceId}

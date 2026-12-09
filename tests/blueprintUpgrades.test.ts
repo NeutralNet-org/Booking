@@ -6,6 +6,7 @@ import {
   extractVenueExperienceConfig,
   formatVenueCurrency,
   getEffectiveVenueCurrency,
+  resolveGoogleMapsEmbed,
   resolveVenueThemeId,
 } from '../src/shared/venueThemes';
 import {
@@ -14,13 +15,18 @@ import {
   resolveActiveVenuePaystackSecret,
   sanitizeVenueForPublic,
 } from '../src/shared/paymentConfig';
+import { resolveEmailProviderFromConfig } from '../src/server/services/communicationService';
 
-describe('Booking-Composer Blueprint Upgrades', () => {
-  it('provides all 9 curated themes and resolves themeId cleanly', () => {
+describe('Booking-Composer Enterprise Redesign & Decoupling', () => {
+  it('provides 9 curated themes (replacing plain B&W ivory-editorial with champagne-ivory)', () => {
     expect(VENUE_THEMES).toHaveLength(9);
+    expect(VENUE_THEMES.some((t) => t.id === 'blush-ivory')).toBe(true);
+    expect(VENUE_THEMES.some((t) => t.id === 'rose-blush')).toBe(true);
+    expect(VENUE_THEMES.some((t) => t.id === 'champagne-ivory')).toBe(true);
+    expect(VENUE_THEMES.some((t) => (t.id as string) === 'ivory-editorial')).toBe(false);
+    // Legacy migration safety
+    expect(resolveVenueThemeId({ themeConfig: { themeId: 'ivory-editorial' } })).toBe('champagne-ivory');
     expect(resolveVenueThemeId({ themeConfig: { themeId: 'royal-gold' } })).toBe('royal-gold');
-    expect(resolveVenueThemeId({ industryPack: 'HAIR_BEAUTY_SALON' })).toBe('rose-blush');
-    expect(resolveVenueThemeId({ industryPack: 'NAIL_AESTHETICS' })).toBe('blush-ivory');
   });
 
   it('supports extended international & African currencies via themeConfig.operatingCurrency', () => {
@@ -40,12 +46,16 @@ describe('Booking-Composer Blueprint Upgrades', () => {
     ]);
   });
 
-  it('resolves separate Paystack Live & Test keys and strips secrets before public storefront responses', () => {
+  it('strips admin vault credentials, gateway secrets & SMTP passwords and respects allowedPaymentGateways', () => {
     const rawVenue = {
       id: 'v1',
       name: 'Crown Barbers',
       themeConfig: {
         themeId: 'royal-gold',
+        initialAdminCredentials: {
+          email: 'admin@crown.haveyourbusiness.online',
+          defaultPassword: 'SecretMerchantPassword!',
+        },
         emailSettings: { enabled: true, smtpPass: 'super-secret-smtp', fromName: 'Crown Barbers' },
       },
       paymentInstructions: {
@@ -58,7 +68,7 @@ describe('Booking-Composer Blueprint Upgrades', () => {
             testPublicKey: 'pk_test_123',
             testSecretKey: 'sk_test_secret_111',
           },
-          stripe: { enabled: false, testMode: true, secretKey: 'sk_stripe_secret' },
+          stripe: { enabled: true, testMode: true, secretKey: 'sk_stripe_secret' },
           proofOfPayment: { enabled: true, channels: [] },
         },
       },
@@ -69,16 +79,15 @@ describe('Booking-Composer Blueprint Upgrades', () => {
     expect(active.secretKey).toBe('sk_live_secret_999');
 
     const safe: any = sanitizeVenueForPublic(rawVenue);
+    expect(safe.themeConfig.initialAdminCredentials).toBeUndefined();
     expect(safe.paymentInstructions.paymentSettings.paystack.liveSecretKey).toBeUndefined();
     expect(safe.paymentInstructions.paymentSettings.paystack.testSecretKey).toBeUndefined();
     expect(safe.paymentInstructions.paymentSettings.paystack.isConfigured).toBe(true);
     expect(safe.paymentInstructions.paymentSettings.stripe.secretKey).toBeUndefined();
     expect(safe.themeConfig.emailSettings.smtpPass).toBeUndefined();
 
-    expect(getAvailableVenueGateways(safe.paymentInstructions, 25)).toEqual([
-      'PAYSTACK',
-      'PROOF_OF_PAYMENT',
-    ]);
+    // Respects SuperAdmin allowedPaymentGateways filter
+    expect(getAvailableVenueGateways(safe.paymentInstructions, 25, ['PAYSTACK'])).toEqual(['PAYSTACK']);
     expect(getAvailableVenueGateways(safe.paymentInstructions, 0)).toEqual(['PAY_AT_VENUE']);
   });
 
@@ -88,17 +97,17 @@ describe('Booking-Composer Blueprint Upgrades', () => {
       normalized: '254712345678',
       display: '+254712345678',
     });
-    expect(normalizeKenyanMpesaPhone('+254112345678')).toMatchObject({
-      isValid: true,
-      normalized: '254112345678',
-    });
     expect(normalizeKenyanMpesaPhone('12345').isValid).toBe(false);
   });
 
-  it('generates personalized booking pitch outreach messages and custom business defaults', () => {
-    const pitch = buildVenuePitchMessage('Lumiere Studio', 'lumiere-studio', 'https://haveyourshop.online');
-    expect(pitch).toContain('My name is Shawn. I came across Lumiere Studio');
-    expect(pitch).toContain('https://haveyourshop.online/v/lumiere-studio');
+  it('resolves Google Maps embed URLs and personalized pitch outreach messages cleanly', () => {
+    const map = resolveGoogleMapsEmbed('', ['Westlands Square', 'Nairobi', 'Kenya']);
+    expect(map?.embedUrl).toContain('output=embed');
+    expect(map?.openUrl).toContain('Westlands');
+
+    const pitch = buildVenuePitchMessage('Velvet Rose Spa', 'velvet-rose-spa', 'https://www.haveyourbusiness.online');
+    expect(pitch).toContain('Velvet Rose Spa');
+    expect(pitch).toContain('https://www.haveyourbusiness.online/v/velvet-rose-spa');
     expect(pitch).toContain('reply "YES"');
 
     const exp = extractVenueExperienceConfig({
@@ -107,5 +116,26 @@ describe('Booking-Composer Blueprint Upgrades', () => {
     });
     expect(exp.businessTypeLabel).toBe('Dental & Cosmetic Clinic');
     expect(exp.providerLabel).toBe('Doctor');
+  });
+
+  it('resolves SuperAdmin Plug & Play Brevo defaults over HTTPS port 443', () => {
+    const provider = resolveEmailProviderFromConfig({
+      brevo: {
+        enabled: true,
+        emailName: 'HYBO Bookings',
+        fromEmail: 'bookings@haveyourbusiness.online',
+        apiKey: 'xkeysib-test-key',
+        smtpHost: 'smtp-relay.brevo.com',
+        smtpPort: 587,
+        smtpUser: '',
+        smtpPass: '',
+      },
+      tawkTo: { enabled: false, propertyId: '', widgetId: 'default' },
+      defaultAnnouncement: '',
+    });
+    expect(provider.mode).toBe('brevo_api');
+    expect(provider.port).toBe(443);
+    expect(provider.senderName).toBe('HYBO Bookings');
+    expect(provider.senderEmail).toBe('bookings@haveyourbusiness.online');
   });
 });

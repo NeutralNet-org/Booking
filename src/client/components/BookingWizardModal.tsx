@@ -219,6 +219,7 @@ interface Props {
   showHealthDisclaimer?: boolean;
   providerLabel?: string;
   paymentInstructions?: Record<string, any>;
+  allowedPaymentGateways?: string[];
   services: WizardService[];
   staffMembers: WizardStaff[];
   initialServiceId?: string;
@@ -247,6 +248,7 @@ export const BookingWizardModal: React.FC<Props> = ({
   showHealthDisclaimer = true,
   providerLabel = 'Specialist',
   paymentInstructions,
+  allowedPaymentGateways,
   services,
   staffMembers,
   initialServiceId,
@@ -295,8 +297,13 @@ export const BookingWizardModal: React.FC<Props> = ({
     : { fullPrice: 0, depositAmount: 0, balanceDueOnArrival: 0, effectiveRule: '' };
 
   const availableGateways = useMemo(
-    () => getAvailableVenueGateways(paymentInstructions, createdBooking?.depositAmount ?? serviceDeposit.depositAmount),
-    [paymentInstructions, createdBooking?.depositAmount, serviceDeposit.depositAmount]
+    () =>
+      getAvailableVenueGateways(
+        paymentInstructions,
+        createdBooking?.depositAmount ?? serviceDeposit.depositAmount,
+        allowedPaymentGateways
+      ),
+    [paymentInstructions, createdBooking?.depositAmount, serviceDeposit.depositAmount, allowedPaymentGateways]
   );
 
   const [paymentMode, setPaymentMode] = useState<BookingGatewayId>(availableGateways[0] || 'PROOF_OF_PAYMENT');

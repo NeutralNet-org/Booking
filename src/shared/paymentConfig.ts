@@ -227,21 +227,26 @@ export function extractVenuePaymentSettings(rawPaymentInstructions?: any): Venue
 
 export function getAvailableVenueGateways(
   paymentInstructions?: any,
-  depositAmount?: number
+  depositAmount?: number,
+  allowedPaymentGateways?: string[] | null
 ): BookingGatewayId[] {
   const settings = extractVenuePaymentSettings(paymentInstructions);
   const gateways: BookingGatewayId[] = [];
+  const isAllowed = (id: BookingGatewayId) =>
+    !Array.isArray(allowedPaymentGateways) ||
+    allowedPaymentGateways.length === 0 ||
+    allowedPaymentGateways.includes(id);
 
   if (depositAmount !== undefined && depositAmount <= 0) {
     return ['PAY_AT_VENUE'];
   }
 
-  if (settings.paystack.enabled) gateways.push('PAYSTACK');
-  if (settings.mpesa.enabled) gateways.push('MPESA');
-  if (settings.stripe.enabled) gateways.push('STRIPE');
-  if (settings.paypal.enabled) gateways.push('PAYPAL');
-  if (settings.proofOfPayment.enabled) gateways.push('PROOF_OF_PAYMENT');
-  if (settings.payAtVenue.enabled) gateways.push('PAY_AT_VENUE');
+  if (settings.paystack.enabled && isAllowed('PAYSTACK')) gateways.push('PAYSTACK');
+  if (settings.mpesa.enabled && isAllowed('MPESA')) gateways.push('MPESA');
+  if (settings.stripe.enabled && isAllowed('STRIPE')) gateways.push('STRIPE');
+  if (settings.paypal.enabled && isAllowed('PAYPAL')) gateways.push('PAYPAL');
+  if (settings.proofOfPayment.enabled && isAllowed('PROOF_OF_PAYMENT')) gateways.push('PROOF_OF_PAYMENT');
+  if (settings.payAtVenue.enabled && isAllowed('PAY_AT_VENUE')) gateways.push('PAY_AT_VENUE');
 
   return gateways.length > 0 ? gateways : ['PROOF_OF_PAYMENT'];
 }
@@ -308,6 +313,8 @@ export function sanitizeVenueForPublic<T extends { paymentInstructions?: any; th
 
   if (sanitized.themeConfig && typeof sanitized.themeConfig === 'object') {
     const tc = { ...sanitized.themeConfig };
+    // Never leak auto-provisioned Venue Admin credentials to public visitors!
+    delete tc.initialAdminCredentials;
     if (tc.emailSettings && typeof tc.emailSettings === 'object') {
       tc.emailSettings = {
         enabled: Boolean(tc.emailSettings.enabled),

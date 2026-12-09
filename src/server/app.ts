@@ -17,10 +17,15 @@ import { uploadRouter } from './routes/uploads';
 import { xssSanitizerMiddleware, createRateLimiter } from './middleware/security';
 import { requireAuth, requireRole } from './middleware/auth';
 import {
-  getActiveEmailProvider,
+  getActiveEmailProviderAsync,
   verifyEmailConnection,
   sendDiagnosticTestEmail,
 } from './services/communicationService';
+import {
+  getPlatformDefaults,
+  savePlatformDefaults,
+  getPublicPlatformDefaults,
+} from './services/platformDefaultsService';
 
 dotenv.config();
 
@@ -125,7 +130,10 @@ app.get('/api/v1/health/system', async (req: Request, res: Response) => {
   } catch {
     dbStatus = 'DISCONNECTED';
   }
-  const activeEmail = getActiveEmailProvider();
+  const [activeEmail, platformDefaults] = await Promise.all([
+    getActiveEmailProviderAsync(),
+    getPlatformDefaults(),
+  ]);
   const shouldVerifyEmail = req.query.verifyEmail === '1' || req.query.verifyEmail === 'true';
   const emailVerification = shouldVerifyEmail ? await verifyEmailConnection() : undefined;
 
@@ -135,17 +143,68 @@ app.get('/api/v1/health/system', async (req: Request, res: Response) => {
     service: 'Have Your Business Online™ — Booking Website Composer (BWC)',
     diagnostics: {
       database: { status: dbStatus, latencyMs: dbLatencyMs },
+      mediaStorage: {
+        provider: 'Cloudinary CDN (Auto WebP)',
+        cloudName: process.env.CLOUDINARY_CLOUD_NAME || 'Not configured',
+        folder: process.env.CLOUDINARY_FOLDER || 'haveyourbusinessonline_bookings',
+        status:
+          process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY
+            ? 'CONNECTED'
+            : 'LOCAL_FALLBACK',
+      },
+      aiConcierge: {
+        provider: 'Google Gemini AI',
+        configured: Boolean(process.env.GEMINI_API_KEY),
+        status: process.env.GEMINI_API_KEY ? 'READY' : 'FALLBACK_MODE',
+      },
+      liveChatDefaults: {
+        provider: 'Tawk.to Platform Fallback',
+        enabled: Boolean(platformDefaults.tawkTo.enabled && platformDefaults.tawkTo.propertyId),
+        propertyId: platformDefaults.tawkTo.propertyId ? 'CONFIGURED' : 'NOT_SET',
+      },
       emailDelivery: {
         provider: activeEmail.label,
         host: activeEmail.host,
         port: activeEmail.port,
         user: activeEmail.user,
+        senderName: activeEmail.senderName,
         status: activeEmail.configured ? 'CONFIGURED' : 'STANDBY',
         ...(emailVerification ? { verification: emailVerification } : {}),
       },
     },
     durationMs: Date.now() - start,
   });
+});
+
+// Plug & Play Platform Defaults (Brevo Email Relay + Tawk.to Live Chat Fallback)
+app.get(
+  '/api/v1/platform/defaults',
+  requireAuth,
+  requireRole('SUPER_ADMIN'),
+  async (_req: Request, res: Response) => {
+    const defaults = await getPlatformDefaults(true);
+    res.json({ defaults });
+  }
+);
+
+app.put(
+  '/api/v1/platform/defaults',
+  requireAuth,
+  requireRole('SUPER_ADMIN'),
+  async (req: Request, res: Response) => {
+    try {
+      const updated = await savePlatformDefaults(req.body || {});
+      res.json({ ok: true, defaults: updated });
+    } catch (err) {
+      console.error('Save platform defaults error:', err);
+      res.status(500).json({ error: 'Failed to save platform defaults.' });
+    }
+  }
+);
+
+app.get('/api/v1/platform/defaults/public', requireAuth, async (_req: Request, res: Response) => {
+  const defaults = await getPublicPlatformDefaults();
+  res.json({ defaults });
 });
 
 app.post(

@@ -21,7 +21,13 @@ export const LandingPage: React.FC = () => {
   useEffect(() => {
     applyVenueTheme('luxe-dark');
     if (user) {
-      navigate('/composer', { replace: true });
+      const dest =
+        user.role === 'SUPER_ADMIN'
+          ? '/admin/venues'
+          : user.role === 'STAFF'
+            ? '/admin/bookings'
+            : '/admin/dashboard';
+      navigate(dest, { replace: true });
     }
   }, [user, navigate]);
 
@@ -35,7 +41,13 @@ export const LandingPage: React.FC = () => {
         body: JSON.stringify({ email, password }),
       });
       login(res.token, res.user);
-      navigate('/composer');
+      const dest =
+        res.user.role === 'SUPER_ADMIN'
+          ? '/admin/venues'
+          : res.user.role === 'STAFF'
+            ? '/admin/bookings'
+            : '/admin/dashboard';
+      navigate(dest);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed');
     } finally {

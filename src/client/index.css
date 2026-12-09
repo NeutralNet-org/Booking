@@ -13,6 +13,7 @@
     --v-accent: #10b981;
     --v-accent-hover: #34d399;
     --v-accent-fg: #020617;
+    --v-header-bg: rgba(2, 6, 23, 0.92);
   }
 
   body {
@@ -28,7 +29,8 @@
 
 /* ============================================================
    9-THEME DYNAMIC VENUE PALETTE ENGINE ([data-venue-theme])
-   Synchronizes Storefront, Venue Admin & Branded Login Portal
+   Scoped strictly to Storefronts, Branded Login & Venue Admin
+   (SuperAdmin Console ALWAYS stays locked to Luxe Obsidian!)
    ============================================================ */
 
 [data-venue-theme="luxe-dark"] {
@@ -41,78 +43,85 @@
   --v-accent: #10b981;
   --v-accent-hover: #34d399;
   --v-accent-fg: #020617;
+  --v-header-bg: rgba(2, 6, 23, 0.92);
 }
 
 [data-venue-theme="rose-blush"] {
-  --v-bg: #120814;
-  --v-surface: #1e0f22;
-  --v-surface-alt: #2b1530;
-  --v-border: #3d1d45;
+  --v-bg: #160913;
+  --v-surface: #241020;
+  --v-surface-alt: #33172d;
+  --v-border: #3f1d38;
   --v-text: #fdf2f8;
-  --v-muted: #d8b4d8;
-  --v-accent: #ec4899;
-  --v-accent-hover: #f472b6;
+  --v-muted: #d8b4ce;
+  --v-accent: #f43f8e;
+  --v-accent-hover: #e11d74;
   --v-accent-fg: #ffffff;
+  --v-header-bg: rgba(22, 9, 19, 0.92);
 }
 
 [data-venue-theme="blush-ivory"] {
-  --v-bg: #fdf6f8;
+  --v-bg: #fff5f8;
   --v-surface: #ffffff;
   --v-surface-alt: #fce7f3;
-  --v-border: #f5d0e1;
-  --v-text: #1f1218;
-  --v-muted: #6b4c5a;
+  --v-border: #f5d0e0;
+  --v-text: #271022;
+  --v-muted: #7c536d;
   --v-accent: #db2777;
   --v-accent-hover: #be185d;
   --v-accent-fg: #ffffff;
+  --v-header-bg: rgba(255, 245, 248, 0.94);
 }
 
 [data-venue-theme="royal-gold"] {
-  --v-bg: #0c0a09;
-  --v-surface: #171412;
-  --v-surface-alt: #26201c;
-  --v-border: #382e24;
-  --v-text: #fafaf9;
-  --v-muted: #c2b5a3;
-  --v-accent: #d4af37;
-  --v-accent-hover: #eab308;
-  --v-accent-fg: #0c0a09;
+  --v-bg: #0b0a08;
+  --v-surface: #171410;
+  --v-surface-alt: #241f18;
+  --v-border: #2f281d;
+  --v-text: #faf7f0;
+  --v-muted: #b8aa92;
+  --v-accent: #e5b84b;
+  --v-accent-hover: #d4a12a;
+  --v-accent-fg: #0c0a08;
+  --v-header-bg: rgba(11, 10, 8, 0.92);
 }
 
 [data-venue-theme="cyber-electric"] {
-  --v-bg: #090617;
-  --v-surface: #130e2a;
-  --v-surface-alt: #1e1640;
-  --v-border: #312566;
-  --v-text: #f5f3ff;
-  --v-muted: #a5b4fc;
+  --v-bg: #070b14;
+  --v-surface: #101829;
+  --v-surface-alt: #192640;
+  --v-border: #1f3152;
+  --v-text: #f8fafc;
+  --v-muted: #94a3b8;
   --v-accent: #06b6d4;
-  --v-accent-hover: #22d3ee;
+  --v-accent-hover: #0891b2;
   --v-accent-fg: #020617;
+  --v-header-bg: rgba(7, 11, 20, 0.92);
 }
 
 [data-venue-theme="sunset-coral"] {
-  --v-bg: #140b09;
-  --v-surface: #211310;
-  --v-surface-alt: #331d17;
-  --v-border: #4a2a22;
+  --v-bg: #110c0d;
+  --v-surface: #1d1416;
+  --v-surface-alt: #2b1e21;
+  --v-border: #382529;
   --v-text: #fff7ed;
-  --v-muted: #d6b2a3;
+  --v-muted: #cbb3ad;
   --v-accent: #f97316;
-  --v-accent-hover: #fb923c;
-  --v-accent-fg: #140b09;
+  --v-accent-hover: #ea580c;
+  --v-accent-fg: #0f0a09;
+  --v-header-bg: rgba(17, 12, 13, 0.92);
 }
 
-[data-venue-theme="ivory-editorial"] {
-  --v-bg: #fafaf9;
+[data-venue-theme="champagne-ivory"] {
+  --v-bg: #faf6f0;
   --v-surface: #ffffff;
-  --v-surface-alt: #f4f4f5;
-  --v-border: #e4e4e7;
-  --v-text: #18181b;
-  --v-muted: #52525b;
-  --v-accent: #18181b;
-  --v-accent-hover: #27272a;
+  --v-surface-alt: #f3ece1;
+  --v-border: #e5dac9;
+  --v-text: #231a14;
+  --v-muted: #6e5c4f;
+  --v-accent: #b45309;
+  --v-accent-hover: #92400e;
   --v-accent-fg: #ffffff;
+  --v-header-bg: rgba(250, 246, 240, 0.95);
 }
 
 [data-venue-theme="sapphire-blue"] {
@@ -123,8 +132,9 @@
   --v-text: #f0f9ff;
   --v-muted: #93c5fd;
   --v-accent: #3b82f6;
-  --v-accent-hover: #60a5fa;
+  --v-accent-hover: #2563eb;
   --v-accent-fg: #ffffff;
+  --v-header-bg: rgba(6, 13, 31, 0.92);
 }
 
 [data-venue-theme="ocean-cyan"] {
@@ -137,6 +147,7 @@
   --v-accent: #00b4c6;
   --v-accent-hover: #22d3ee;
   --v-accent-fg: #041318;
+  --v-header-bg: rgba(4, 19, 24, 0.92);
 }
 
 /* Theme utility classes */
@@ -146,6 +157,7 @@
 .v-border { border-color: var(--v-border) !important; }
 .v-text { color: var(--v-text) !important; }
 .v-muted { color: var(--v-muted) !important; }
+.v-header { background-color: var(--v-header-bg) !important; }
 .v-accent-bg {
   background-color: var(--v-accent) !important;
   color: var(--v-accent-fg) !important;
@@ -156,16 +168,34 @@
 .v-accent-text { color: var(--v-accent) !important; }
 .v-accent-border { border-color: var(--v-accent) !important; }
 
-/* Automatic Tailwind remapping for themed dark/light palettes */
-[data-venue-theme] .bg-slate-950 { background-color: var(--v-bg); }
+/* Automatic Tailwind remapping for themed dark/light palettes (including translucent navbars!) */
+[data-venue-theme] .bg-slate-950,
+[data-venue-theme] .bg-slate-950\/95,
+[data-venue-theme] .bg-slate-950\/90,
+[data-venue-theme] .bg-slate-950\/80,
+[data-venue-theme] .bg-slate-950\/70 { background-color: var(--v-bg); }
+
+[data-venue-theme] header.bg-slate-950\/90,
+[data-venue-theme] header.bg-slate-950\/80,
+[data-venue-theme] header.bg-slate-950\/95,
+[data-venue-theme] header.bg-slate-900\/90 {
+  background-color: var(--v-header-bg);
+}
+
 [data-venue-theme] .bg-slate-900,
+[data-venue-theme] .bg-slate-900\/95,
 [data-venue-theme] .bg-slate-900\/90,
 [data-venue-theme] .bg-slate-900\/80,
 [data-venue-theme] .bg-slate-900\/70,
-[data-venue-theme] .bg-slate-900\/60 { background-color: var(--v-surface); }
+[data-venue-theme] .bg-slate-900\/60,
+[data-venue-theme] .bg-slate-900\/40 { background-color: var(--v-surface); }
+
 [data-venue-theme] .border-slate-800,
 [data-venue-theme] .border-slate-800\/80,
+[data-venue-theme] .border-slate-800\/70,
+[data-venue-theme] .border-slate-700,
 [data-venue-theme] .border-slate-900 { border-color: var(--v-border); }
+
 [data-venue-theme] .bg-brand-600 { background-color: var(--v-accent); color: var(--v-accent-fg); }
 [data-venue-theme] .hover\:bg-brand-500:hover { background-color: var(--v-accent-hover); }
 [data-venue-theme] .text-brand-400,
@@ -174,25 +204,49 @@
 [data-venue-theme] .border-brand-500\/30,
 [data-venue-theme] .border-brand-500\/50 { border-color: var(--v-accent); }
 
-/* Light theme readability overrides */
-[data-venue-theme="blush-ivory"] .text-white,
-[data-venue-theme="ivory-editorial"] .text-white { color: var(--v-text); }
-[data-venue-theme="blush-ivory"] .text-slate-100,
-[data-venue-theme="ivory-editorial"] .text-slate-100,
-[data-venue-theme="blush-ivory"] .text-slate-200,
-[data-venue-theme="ivory-editorial"] .text-slate-200,
-[data-venue-theme="blush-ivory"] .text-slate-300,
-[data-venue-theme="ivory-editorial"] .text-slate-300 { color: var(--v-text); }
-[data-venue-theme="blush-ivory"] .text-slate-400,
-[data-venue-theme="ivory-editorial"] .text-slate-400,
-[data-venue-theme="blush-ivory"] .text-slate-500,
-[data-venue-theme="ivory-editorial"] .text-slate-500 { color: var(--v-muted); }
-[data-venue-theme="blush-ivory"] .bg-slate-800,
-[data-venue-theme="ivory-editorial"] .bg-slate-800 { background-color: var(--v-surface-alt); }
-[data-venue-theme="blush-ivory"] .v-accent-bg,
-[data-venue-theme="ivory-editorial"] .v-accent-bg,
-[data-venue-theme="blush-ivory"] .bg-brand-600,
-[data-venue-theme="ivory-editorial"] .bg-brand-600 { color: var(--v-accent-fg) !important; }
+/* Light theme readability & crisp contrast guarantees (Soft Pink Ivory & Champagne Ivory) */
+[data-theme-mode="light"] header {
+  background-color: var(--v-header-bg) !important;
+  border-color: var(--v-border) !important;
+  color: var(--v-text) !important;
+}
+[data-theme-mode="light"] .text-white,
+[data-theme-mode="light"] .text-slate-100,
+[data-theme-mode="light"] .text-slate-200,
+[data-theme-mode="light"] .text-slate-300 {
+  color: var(--v-text);
+}
+[data-theme-mode="light"] .text-slate-400,
+[data-theme-mode="light"] .text-slate-500 {
+  color: var(--v-muted);
+}
+[data-theme-mode="light"] .bg-slate-800,
+[data-theme-mode="light"] .bg-slate-800\/80 {
+  background-color: var(--v-surface-alt);
+}
+[data-theme-mode="light"] .hover\:bg-slate-800:hover,
+[data-theme-mode="light"] .hover\:bg-slate-700:hover {
+  background-color: var(--v-surface-alt);
+}
+[data-theme-mode="light"] input,
+[data-theme-mode="light"] textarea,
+[data-theme-mode="light"] select {
+  background-color: var(--v-surface);
+  color: var(--v-text);
+  border-color: var(--v-border);
+}
+[data-theme-mode="light"] .v-accent-bg,
+[data-theme-mode="light"] .bg-brand-600 {
+  color: var(--v-accent-fg) !important;
+}
+/* Keep hero overlays over photography crisp white even in light mode */
+[data-theme-mode="light"] .hero-photo-overlay,
+[data-theme-mode="light"] .hero-photo-overlay h1,
+[data-theme-mode="light"] .hero-photo-overlay h2,
+[data-theme-mode="light"] .hero-photo-overlay p,
+[data-theme-mode="light"] .hero-photo-overlay span {
+  color: #ffffff !important;
+}
 
 /* Left-to-right animated announcement marquee (non-sticky lively banner) */
 @keyframes hybo-marquee-ltr {

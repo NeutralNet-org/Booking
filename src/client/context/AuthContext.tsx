@@ -1,6 +1,16 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { apiFetch } from '../lib/api';
 
+export interface AuthVenueSummary {
+  id: string;
+  name: string;
+  slug: string;
+  logoUrl?: string | null;
+  currency?: string;
+  industryPack?: string;
+  themeConfig?: Record<string, any>;
+}
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -8,12 +18,15 @@ export interface AuthUser {
   phone?: string | null;
   role: 'SUPER_ADMIN' | 'MERCHANT' | 'STAFF' | 'CUSTOMER';
   avatarUrl?: string | null;
+  ownedVenues?: AuthVenueSummary[];
+  staffVenues?: AuthVenueSummary[];
 }
 
 interface AuthContextValue {
   user: AuthUser | null;
   token: string | null;
   loading: boolean;
+  primaryVenue: AuthVenueSummary | null;
   login: (token: string, user: AuthUser) => void;
   logout: () => void;
   refreshUser: () => Promise<void>;
@@ -57,12 +70,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = () => {
     localStorage.removeItem('bwc_token');
+    localStorage.removeItem('bwc_selected_venue_id');
     setToken(null);
     setUser(null);
   };
 
+  const primaryVenue =
+    user && user.role !== 'SUPER_ADMIN'
+      ? user.ownedVenues?.[0] || user.staffVenues?.[0] || null
+      : null;
+
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, token, loading, primaryVenue, login, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

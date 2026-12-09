@@ -12,6 +12,7 @@ import {
   sendBookingConfirmationEmail,
 } from '../services/communicationService';
 import { timeToMinutes, minutesToTime } from '../../shared/slotMath';
+import { sanitizeVenueForPublic } from '../../shared/paymentConfig';
 
 export const bookingRouter = Router();
 
@@ -126,14 +127,29 @@ bookingRouter.post('/', optionalAuth, async (req: Request, res: Response) => {
         ? data.staffId
         : matchingSlot.recommendedStaffId;
 
-    // 2. Fetch Venue & Service for deposit computation
-    const [venue, service] = await Promise.all([
+    // 2. Fetch Venue, Service & Staff with strict multi-tenant ownership verification
+    const [venue, service, staffMember] = await Promise.all([
       prisma.venue.findUnique({ where: { id: data.venueId } }),
       prisma.service.findUnique({ where: { id: data.serviceId } }),
+      assignedStaffId ? prisma.staff.findUnique({ where: { id: assignedStaffId } }) : null,
     ]);
 
     if (!venue || !service) {
       res.status(404).json({ error: 'Venue or Service not found.' });
+      return;
+    }
+
+    if (service.venueId !== venue.id) {
+      res.status(403).json({
+        error: 'Tenant isolation error: Selected service does not belong to this venue.',
+      });
+      return;
+    }
+
+    if (staffMember && staffMember.venueId !== venue.id) {
+      res.status(403).json({
+        error: 'Tenant isolation error: Selected specialist does not belong to this venue.',
+      });
       return;
     }
 
@@ -273,6 +289,15 @@ bookingRouter.post('/lookup', async (req: Request, res: Response) => {
       return;
     }
 
+    // Optional venue-scoped isolation when looked up from a specific venue storefront
+    const scopedVenueSlug = typeof req.body?.venueSlug === 'string' ? req.body.venueSlug.trim().toLowerCase() : '';
+    if (scopedVenueSlug && booking.venue.slug.toLowerCase() !== scopedVenueSlug) {
+      res.status(404).json({
+        error: 'No matching appointment found at this venue.',
+      });
+      return;
+    }
+
     const hoursUntilAppointment = computeHoursUntilAppointment(
       booking.date,
       booking.startTime
@@ -287,7 +312,10 @@ bookingRouter.post('/lookup', async (req: Request, res: Response) => {
     const whatsappLinks = generateWhatsAppBookingLinks(booking);
 
     res.json({
-      booking,
+      booking: {
+        ...booking,
+        venue: sanitizeVenueForPublic(booking.venue),
+      },
       policy: {
         hoursUntilAppointment,
         cancellationWindowHrs,

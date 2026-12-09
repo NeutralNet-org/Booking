@@ -91,7 +91,39 @@ authRouter.post('/login', async (req: Request, res: Response) => {
     }
 
     const normalizedEmail = parsed.data.email.toLowerCase().trim();
-    const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+    const user = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      include: {
+        ownedVenues: {
+          orderBy: { createdAt: 'desc' },
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            logoUrl: true,
+            currency: true,
+            industryPack: true,
+            themeConfig: true,
+          },
+        },
+        staffProfile: {
+          where: { isActive: true },
+          include: {
+            venue: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                logoUrl: true,
+                currency: true,
+                industryPack: true,
+                themeConfig: true,
+              },
+            },
+          },
+        },
+      },
+    });
 
     if (!user || !user.isActive) {
       res.status(401).json({ error: 'Invalid email or password.' });
@@ -120,6 +152,8 @@ authRouter.post('/login', async (req: Request, res: Response) => {
       ipAddress: req.ip,
     });
 
+    const staffVenues = user.staffProfile.map((sp) => sp.venue).filter(Boolean);
+
     res.json({
       token,
       user: {
@@ -130,6 +164,8 @@ authRouter.post('/login', async (req: Request, res: Response) => {
         role: user.role,
         avatarUrl: user.avatarUrl,
         createdAt: user.createdAt,
+        ownedVenues: user.ownedVenues,
+        staffVenues,
       },
     });
   } catch (err) {
@@ -145,6 +181,31 @@ authRouter.get('/me', requireAuth, async (req: Request, res: Response) => {
       include: {
         ownedVenues: {
           orderBy: { createdAt: 'desc' },
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            logoUrl: true,
+            currency: true,
+            industryPack: true,
+            themeConfig: true,
+          },
+        },
+        staffProfile: {
+          where: { isActive: true },
+          include: {
+            venue: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                logoUrl: true,
+                currency: true,
+                industryPack: true,
+                themeConfig: true,
+              },
+            },
+          },
         },
       },
     });
@@ -153,6 +214,8 @@ authRouter.get('/me', requireAuth, async (req: Request, res: Response) => {
       res.status(404).json({ error: 'User profile not found.' });
       return;
     }
+
+    const staffVenues = user.staffProfile.map((sp) => sp.venue).filter(Boolean);
 
     res.json({
       user: {
@@ -164,10 +227,58 @@ authRouter.get('/me', requireAuth, async (req: Request, res: Response) => {
         avatarUrl: user.avatarUrl,
         createdAt: user.createdAt,
         ownedVenues: user.ownedVenues,
+        staffVenues,
       },
     });
   } catch (err) {
     console.error('Get me error:', err);
     res.status(500).json({ error: 'Failed to load user profile.' });
+  }
+});
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(6),
+});
+
+authRouter.post('/change-password', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const parsed = changePasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Current password and new password (min 6 chars) are required.' });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: req.user!.userId } });
+    if (!user) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+
+    const valid = await bcrypt.compare(parsed.data.currentPassword, user.passwordHash);
+    if (!valid) {
+      res.status(401).json({ error: 'Current password is incorrect.' });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(parsed.data.newPassword, 10);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash },
+    });
+
+    await recordAuditLog({
+      userId: user.id,
+      action: 'PASSWORD_CHANGED',
+      entityType: 'User',
+      entityId: user.id,
+      metadata: { email: user.email },
+      ipAddress: req.ip,
+    });
+
+    res.json({ ok: true, message: 'Password updated successfully.' });
+  } catch (err) {
+    console.error('Change password error:', err);
+    res.status(500).json({ error: 'Failed to update password.' });
   }
 });

@@ -108,13 +108,14 @@ merchantBookingRouter.post(
       }
 
       const data = parsed.data;
-      const [venue, service] = await Promise.all([
+      const [venue, service, staff] = await Promise.all([
         prisma.venue.findUnique({ where: { id: venueId } }),
         prisma.service.findFirst({ where: { id: data.serviceId, venueId } }),
+        prisma.staff.findFirst({ where: { id: data.staffId, venueId } }),
       ]);
 
-      if (!venue || !service) {
-        res.status(404).json({ error: 'Venue or Service not found.' });
+      if (!venue || !service || !staff) {
+        res.status(404).json({ error: 'Venue, Service, or Specialist not found in this venue.' });
         return;
       }
 
