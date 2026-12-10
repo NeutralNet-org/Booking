@@ -30,6 +30,8 @@ import {
 dotenv.config();
 
 export const app = express();
+// Trust Render LB + cPanel same-origin api-proxy.php hops so req.ip reflects the real client IP
+app.set('trust proxy', 2);
 
 // Enterprise Helmet-equivalent HTTP Security Headers Middleware
 app.use((_req: Request, res: Response, next: NextFunction) => {

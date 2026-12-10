@@ -1,6 +1,15 @@
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
+
+  # Preserve JWT Authorization header across cPanel Apache / LiteSpeed / CGI
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+  # Same-Origin Reverse Proxy to Render backend (bypasses ISP throttling/blocks on *.onrender.com)
+  RewriteRule ^api(/.*)?$ api-proxy.php [QSA,L]
+  RewriteRule ^uploads(/.*)?$ api-proxy.php [QSA,L]
+
+  # React Router SPA fallback
   RewriteRule ^index\.html$ - [L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
