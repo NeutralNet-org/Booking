@@ -71,13 +71,27 @@ const VenueAdminRedirect: React.FC = () => {
 };
 
 export const App: React.FC = () => {
+  const standaloneVenueSlug: string | null =
+    typeof window !== 'undefined' && (window as any).__HYBO_STANDALONE__?.venueSlug
+      ? String((window as any).__HYBO_STANDALONE__.venueSlug).trim()
+      : null;
+
   return (
     <StorefrontErrorBoundary>
       <AuthProvider>
         <BrowserRouter>
           <Routes>
             {/* Public / Auth / Storefront Routes */}
-            <Route path="/" element={<LandingPage />} />
+            <Route
+              path="/"
+              element={
+                standaloneVenueSlug ? (
+                  <Navigate to={`/v/${standaloneVenueSlug}`} replace />
+                ) : (
+                  <LandingPage />
+                )
+              }
+            />
             <Route path="/auth" element={<AuthPage />} />
             <Route path="/v/:slug" element={<StorefrontPage />} />
             <Route path="/v/:slug/admin" element={<VenueAdminRedirect />} />

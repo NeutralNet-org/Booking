@@ -20,8 +20,15 @@ exportRouter.get(
         venueName: bundle.venue.name,
         venueSlug: bundle.venue.slug,
         fileCount: bundle.files.length,
+        includesCompiledFrontend: bundle.includesCompiledFrontend,
         zipSizeBytes: bundle.zipBuffer.length,
-        files: bundle.files,
+        files: bundle.files
+          .filter((f) => !f.omitFromPreview && typeof f.content === 'string')
+          .map((f) => ({
+            filename: f.filename,
+            description: f.description,
+            content: f.content,
+          })),
       });
     } catch (err) {
       console.error('Export manifest error:', err);
