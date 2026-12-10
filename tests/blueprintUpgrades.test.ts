@@ -145,6 +145,7 @@ describe('Booking-Composer Enterprise Redesign & Decoupling', () => {
 
   it('generates valid Booking .ics calendar invite and Instant Admin Proof Alert with screenshot, ref, /admin/bookings, and WhatsApp link', async () => {
     const ics = generateIcsCalendarInvite({
+      id: 'bk-test-001',
       referenceCode: 'HYBO-TEST-001',
       customerName: 'Wanjiku Mwangi',
       customerEmail: 'wanjiku@example.com',
@@ -153,11 +154,13 @@ describe('Booking-Composer Enterprise Redesign & Decoupling', () => {
       startTime: '14:00',
       endTime: '15:00',
       totalAmount: 6000,
+      depositAmount: 2000,
       depositPaid: 2000,
       remainingBalance: 4000,
       service: { name: 'Rose Quartz Facial', durationMin: 60 },
       staff: { name: 'Amara', roleTitle: 'Lead Esthetician' },
       venue: {
+        id: 'v-velvet',
         name: 'Velvet Rose Spa',
         address: 'Westlands Square',
         city: 'Nairobi',
