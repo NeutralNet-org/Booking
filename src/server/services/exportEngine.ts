@@ -167,7 +167,7 @@ export async function generateStandaloneExportBundle(venueId: string) {
   const upstreamOrigin = (
     process.env.RENDER_EXTERNAL_URL ||
     process.env.PUBLIC_BACKEND_URL ||
-    'https://booking-composer.onrender.com'
+    'https://booking-b2un.onrender.com'
   ).replace(/\/+$/, '');
 
   const files: ExportFileEntry[] = [];

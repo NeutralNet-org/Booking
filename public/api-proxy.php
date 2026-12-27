@@ -8,7 +8,7 @@
 @ini_set('max_execution_time', '75');
 @set_time_limit(75);
 
-$UPSTREAM_ORIGIN = 'https://booking-composer.onrender.com';
+$UPSTREAM_ORIGIN = 'https://booking-b2un.onrender.com';
 
 $requestUri = $_SERVER['REQUEST_URI'] ?? '/';
 if (!preg_match('#^/(api|uploads)(/|\?|$)#i', $requestUri)) {
