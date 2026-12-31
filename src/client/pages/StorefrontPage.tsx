@@ -647,6 +647,8 @@ export const StorefrontPage: React.FC = () => {
           whatsappPhone={venue.whatsappPhone}
           showWhatsApp={exp.showWhatsApp}
           showHealthDisclaimer={exp.showHealthDisclaimer}
+          inspoUploadMode={exp.inspoUploadMode}
+          inspoUploadLabel={exp.inspoUploadLabel}
           providerLabel={exp.providerLabel}
           paymentInstructions={venue.paymentInstructions}
           allowedPaymentGateways={exp.allowedPaymentGateways}

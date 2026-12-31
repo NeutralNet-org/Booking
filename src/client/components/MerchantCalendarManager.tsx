@@ -10,6 +10,7 @@ import {
   List,
   Grid,
   DollarSign,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 
@@ -20,6 +21,7 @@ export interface CalendarBooking {
   customerEmail: string;
   customerPhone: string;
   intakeNotes?: string | null;
+  referenceImageUrl?: string | null;
   date: string;
   startTime: string;
   endTime: string;
@@ -80,6 +82,7 @@ export const MerchantCalendarManager: React.FC<Props> = ({
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [inspoPreview, setInspoPreview] = useState<{ url: string; title: string } | null>(null);
 
   // Reschedule Modal State
   const [reschedulingBooking, setReschedulingBooking] = useState<CalendarBooking | null>(null);
@@ -361,6 +364,20 @@ export const MerchantCalendarManager: React.FC<Props> = ({
                           {bk.customerName} ({bk.referenceCode})
                         </div>
                         <div className="text-slate-400">{bk.service?.name}</div>
+                        {bk.referenceImageUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setInspoPreview({
+                                url: bk.referenceImageUrl!,
+                                title: `${bk.customerName} (${bk.referenceCode})`,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 text-[11px] text-brand-300 hover:text-brand-200 underline"
+                          >
+                            <ImageIcon className="w-3 h-3" /> View Client Inspo
+                          </button>
+                        )}
                         <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-900">
                           <span className="text-emerald-400">
                             Deposit Paid: {currency} {bk.depositPaid.toFixed(2)}
@@ -424,6 +441,20 @@ export const MerchantCalendarManager: React.FC<Props> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {bk.referenceImageUrl && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInspoPreview({
+                          url: bk.referenceImageUrl!,
+                          title: `${bk.customerName} (${bk.referenceCode})`,
+                        })
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-brand-600/20 hover:bg-brand-600/30 text-brand-300 border border-brand-500/30 text-xs flex items-center gap-1"
+                    >
+                      <ImageIcon className="w-3 h-3" /> View Inspo
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       setReschedulingBooking(bk);
@@ -618,6 +649,39 @@ export const MerchantCalendarManager: React.FC<Props> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {inspoPreview && (
+        <div
+          className="fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 z-50"
+          onClick={() => setInspoPreview(null)}
+        >
+          <div
+            className="bg-slate-900 border border-slate-800 rounded-2xl max-w-xl w-full p-5 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div className="text-sm font-bold text-white flex items-center gap-2">
+                <ImageIcon className="w-4 h-4 text-brand-400" />
+                Client Inspo — {inspoPreview.title}
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspoPreview(null)}
+                className="text-slate-400 hover:text-white text-sm"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="rounded-xl bg-slate-950 border border-slate-800 p-2 flex items-center justify-center max-h-[70vh] overflow-auto">
+              <img
+                src={inspoPreview.url}
+                alt={inspoPreview.title}
+                className="max-h-[64vh] object-contain rounded-lg"
+              />
+            </div>
           </div>
         </div>
       )}

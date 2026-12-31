@@ -28,7 +28,7 @@ import {
 import { API_BASE, apiFetch } from '../lib/api';
 import { calculateServiceDeposit } from '../../shared/depositEngine';
 import { BookableSlot } from '../../shared/slotMath';
-import { formatVenueCurrency } from '../../shared/venueThemes';
+import { formatVenueCurrency, InspoUploadMode } from '../../shared/venueThemes';
 import {
   BookingGatewayId,
   extractVenuePaymentSettings,
@@ -217,6 +217,8 @@ interface Props {
   whatsappPhone: string;
   showWhatsApp?: boolean;
   showHealthDisclaimer?: boolean;
+  inspoUploadMode?: InspoUploadMode;
+  inspoUploadLabel?: string;
   providerLabel?: string;
   paymentInstructions?: Record<string, any>;
   allowedPaymentGateways?: string[];
@@ -246,6 +248,8 @@ export const BookingWizardModal: React.FC<Props> = ({
   whatsappPhone,
   showWhatsApp = true,
   showHealthDisclaimer = true,
+  inspoUploadMode = 'service',
+  inspoUploadLabel = 'Upload Inspo / Reference Photo',
   providerLabel = 'Specialist',
   paymentInstructions,
   allowedPaymentGateways,
@@ -288,6 +292,11 @@ export const BookingWizardModal: React.FC<Props> = ({
   );
 
   const selectedService = services.find((s) => s.id === selectedServiceId) || services[0];
+  const showInspoUpload =
+    inspoUploadMode === 'always' ||
+    inspoUploadMode === 'required' ||
+    (inspoUploadMode === 'service' && Boolean(selectedService?.requiresArtUpload));
+  const isInspoRequired = inspoUploadMode === 'required';
   const serviceDeposit = selectedService
     ? calculateServiceDeposit(
         selectedService.price,
@@ -385,6 +394,10 @@ export const BookingWizardModal: React.FC<Props> = ({
   const handleProceedToPaymentStep = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSlot || !selectedService) return;
+    if (showInspoUpload && isInspoRequired && !referenceImageBase64) {
+      setError(`Please upload your "${inspoUploadLabel}" image before continuing.`);
+      return;
+    }
     setSubmittingBooking(true);
     setError(null);
 
@@ -817,17 +830,52 @@ export const BookingWizardModal: React.FC<Props> = ({
                 </div>
               )}
 
-              {selectedService?.requiresArtUpload && (
-                <div>
-                  <label className="text-xs font-semibold text-slate-300 block mb-1">
-                    Reference Photo / Inspiration (Optional)
+              {showInspoUpload && (
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-slate-300 flex items-center justify-between">
+                    <span>
+                      {inspoUploadLabel}{' '}
+                      <span className={isInspoRequired ? 'text-rose-400' : 'text-slate-400 font-normal'}>
+                        ({isInspoRequired ? 'Required' : 'Optional'})
+                      </span>
+                    </span>
+                    {referenceImageBase64 && (
+                      <button
+                        type="button"
+                        onClick={() => setReferenceImageBase64(null)}
+                        className="text-[11px] text-rose-400 hover:text-rose-300 flex items-center gap-1"
+                      >
+                        <X className="w-3 h-3" /> Remove
+                      </button>
+                    )}
                   </label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => handleFileToBase64(e, setReferenceImageBase64)}
-                    className="text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-200"
-                  />
+
+                  {referenceImageBase64 ? (
+                    <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center gap-3">
+                      <img
+                        src={referenceImageBase64}
+                        alt="Uploaded inspo preview"
+                        className="w-16 h-16 rounded-lg object-cover border border-slate-700 shrink-0"
+                      />
+                      <div className="text-xs text-slate-300">
+                        <div className="font-semibold text-emerald-400">Inspo image attached</div>
+                        <div className="text-[11px] text-slate-400">
+                          Will be shared directly with your {providerLabel.toLowerCase()}.
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <label className="flex items-center justify-center gap-2 p-3 rounded-xl bg-slate-950 border border-dashed border-slate-700 hover:border-brand-500 text-xs text-slate-300 cursor-pointer transition">
+                      <Upload className="w-4 h-4 v-accent-text" />
+                      <span>Click to upload inspo image (PNG, JPG, WebP)</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => handleFileToBase64(e, setReferenceImageBase64)}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
                 </div>
               )}
 

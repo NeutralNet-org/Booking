@@ -154,6 +154,8 @@ export interface VenueSocialLinks {
   twitter?: string;
 }
 
+export type InspoUploadMode = 'service' | 'always' | 'required' | 'disabled';
+
 export interface VenueExperienceConfig {
   themeId: VenueThemeId;
   operatingCurrency: ExtendedCurrencyCode;
@@ -168,6 +170,8 @@ export interface VenueExperienceConfig {
   serviceOrder: string[];
   showWhatsApp: boolean;
   showHealthDisclaimer: boolean;
+  inspoUploadMode: InspoUploadMode;
+  inspoUploadLabel: string;
   allowPublicReviews: boolean;
   seededReviews: VenueSeededReview[];
   showcaseMedia: VenueShowcaseMedia;
@@ -466,6 +470,13 @@ export function extractVenueExperienceConfig(venue?: {
     serviceOrder,
     showWhatsApp: tc.showWhatsApp !== false,
     showHealthDisclaimer: tc.showHealthDisclaimer !== false,
+    inspoUploadMode: (['service', 'always', 'required', 'disabled'].includes(tc.inspoUploadMode)
+      ? tc.inspoUploadMode
+      : 'service') as InspoUploadMode,
+    inspoUploadLabel:
+      typeof tc.inspoUploadLabel === 'string' && tc.inspoUploadLabel.trim()
+        ? tc.inspoUploadLabel.trim()
+        : 'Upload Inspo / Reference Photo',
     allowPublicReviews: tc.allowPublicReviews !== false,
     seededReviews,
     showcaseMedia,

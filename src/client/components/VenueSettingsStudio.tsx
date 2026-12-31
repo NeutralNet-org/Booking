@@ -27,6 +27,7 @@ import {
   VenueThemeId,
   ExtendedCurrencyCode,
   VenueSeededReview,
+  InspoUploadMode,
 } from '../../shared/venueThemes';
 import {
   extractVenuePaymentSettings,
@@ -80,6 +81,8 @@ export const VenueSettingsStudio: React.FC<Props> = ({ venue, onVenueSaved }) =>
   const [serviceLayout, setServiceLayout] = useState<'list' | 'grid'>(initialExp.serviceLayout);
   const [showWhatsApp, setShowWhatsApp] = useState(initialExp.showWhatsApp);
   const [showHealthDisclaimer, setShowHealthDisclaimer] = useState(initialExp.showHealthDisclaimer);
+  const [inspoUploadMode, setInspoUploadMode] = useState<InspoUploadMode>(initialExp.inspoUploadMode);
+  const [inspoUploadLabel, setInspoUploadLabel] = useState<string>(initialExp.inspoUploadLabel);
 
   // Showcase Media (Video or Auto/Manual Image Slider)
   const [showcaseEnabled, setShowcaseEnabled] = useState(initialExp.showcaseMedia.enabled);
@@ -183,6 +186,8 @@ export const VenueSettingsStudio: React.FC<Props> = ({ venue, onVenueSaved }) =>
         serviceLayout,
         showWhatsApp,
         showHealthDisclaimer,
+        inspoUploadMode,
+        inspoUploadLabel: inspoUploadLabel.trim() || 'Upload Inspo / Reference Photo',
         seededReviews,
         showcaseMedia: {
           enabled: showcaseEnabled,
@@ -581,6 +586,37 @@ export const VenueSettingsStudio: React.FC<Props> = ({ venue, onVenueSaved }) =>
                 />
                 <span className="text-slate-200">Require Booking Policy / Disclaimer Checkbox</span>
               </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-800 text-xs">
+              <div>
+                <label className="block text-slate-400 mb-1">
+                  Client &ldquo;Upload Inspo&rdquo; Image Policy
+                </label>
+                <select
+                  value={inspoUploadMode}
+                  onChange={(e) => setInspoUploadMode(e.target.value as InspoUploadMode)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white"
+                >
+                  <option value="service">Per-Service Setting (Only services with Inspo enabled)</option>
+                  <option value="always">Always Show (Optional for all services)</option>
+                  <option value="required">Always Show &amp; Mandatory (Required to book)</option>
+                  <option value="disabled">Disabled (Hide Inspo upload everywhere)</option>
+                </select>
+              </div>
+              {inspoUploadMode !== 'disabled' && (
+                <div>
+                  <label className="block text-slate-400 mb-1">
+                    Inspo Upload Prompt Label
+                  </label>
+                  <input
+                    value={inspoUploadLabel}
+                    onChange={(e) => setInspoUploadLabel(e.target.value)}
+                    placeholder="Upload Inspo / Reference Photo"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white"
+                  />
+                </div>
+              )}
             </div>
           </div>
 
