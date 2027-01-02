@@ -13,8 +13,15 @@ import {
   EyeOff,
   CheckCircle2,
   AlertCircle,
+  CreditCard,
+  RotateCcw,
 } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
+import {
+  BookingGatewayId,
+  DEFAULT_PAYMENT_GATEWAY_LOGOS,
+  PlatformPaymentLogos,
+} from '../../../shared/paymentConfig';
 
 interface PlatformDefaults {
   brevo: {
@@ -32,6 +39,7 @@ interface PlatformDefaults {
     propertyId: string;
     widgetId: string;
   };
+  paymentLogos?: PlatformPaymentLogos;
   defaultAnnouncement: string;
   updatedAt?: string;
 }
@@ -55,6 +63,7 @@ export const SystemStatusPage: React.FC = () => {
       propertyId: '',
       widgetId: 'default',
     },
+    paymentLogos: { ...DEFAULT_PAYMENT_GATEWAY_LOGOS },
     defaultAnnouncement: '',
   });
   const [savingDefaults, setSavingDefaults] = useState(false);
@@ -476,6 +485,89 @@ export const SystemStatusPage: React.FC = () => {
                 className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white"
               />
             </div>
+          </div>
+        </div>
+
+        {/* 3. Platform Default Payment Method Logos */}
+        <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                <CreditCard className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-white">
+                  Platform Default Payment Method Logos (Open-Source Images)
+                </h2>
+                <p className="text-[11px] text-slate-400">
+                  Global default logos for PayPal, Stripe, Paystack, M-Pesa, Direct Transfer, and Pay at Venue. Individual venues can override any logo from their Payments tab.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {(
+              [
+                { id: 'PAYPAL' as BookingGatewayId, label: 'PayPal' },
+                { id: 'STRIPE' as BookingGatewayId, label: 'Stripe (Cards)' },
+                { id: 'PAYSTACK' as BookingGatewayId, label: 'Paystack' },
+                { id: 'MPESA' as BookingGatewayId, label: 'M-Pesa STK' },
+                { id: 'PROOF_OF_PAYMENT' as BookingGatewayId, label: 'Direct Transfer / Proof' },
+                { id: 'PAY_AT_VENUE' as BookingGatewayId, label: 'Pay at Venue' },
+              ]
+            ).map((gw) => {
+              const currentUrl =
+                defaults.paymentLogos?.[gw.id] ?? DEFAULT_PAYMENT_GATEWAY_LOGOS[gw.id] ?? '';
+              return (
+                <div
+                  key={gw.id}
+                  className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center gap-3"
+                >
+                  <span className="h-9 w-16 px-1.5 rounded-lg bg-white border border-slate-200/70 inline-flex items-center justify-center shrink-0">
+                    {currentUrl ? (
+                      <img src={currentUrl} alt={gw.label} className="max-h-6 max-w-full object-contain" />
+                    ) : (
+                      <CreditCard className="w-4 h-4 text-slate-700" />
+                    )}
+                  </span>
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-white">{gw.label}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDefaults({
+                            ...defaults,
+                            paymentLogos: {
+                              ...(defaults.paymentLogos || {}),
+                              [gw.id]: DEFAULT_PAYMENT_GATEWAY_LOGOS[gw.id] || '',
+                            },
+                          })
+                        }
+                        className="text-[10px] text-slate-400 hover:text-emerald-300 inline-flex items-center gap-1"
+                      >
+                        <RotateCcw className="w-3 h-3" /> Reset
+                      </button>
+                    </div>
+                    <input
+                      value={currentUrl}
+                      onChange={(e) =>
+                        setDefaults({
+                          ...defaults,
+                          paymentLogos: {
+                            ...(defaults.paymentLogos || {}),
+                            [gw.id]: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder={DEFAULT_PAYMENT_GATEWAY_LOGOS[gw.id] || 'https://...'}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-white font-mono text-[11px]"
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 

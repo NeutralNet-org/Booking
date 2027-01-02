@@ -12,6 +12,8 @@ import {
   GripVertical,
   ArrowUp,
   ArrowDown,
+  ArrowRightLeft,
+  ShieldCheck,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { calculateServiceDeposit } from '../../shared/depositEngine';
@@ -56,6 +58,12 @@ export interface ServiceItem {
   };
 }
 
+export interface DestinationVenueOption {
+  id: string;
+  name: string;
+  slug: string;
+}
+
 interface Props {
   venueId: string;
   currency: string;
@@ -63,6 +71,7 @@ interface Props {
   depositValue: number;
   serviceOrder?: string[];
   staffMembers: StaffOption[];
+  availableVenues?: DestinationVenueOption[];
   onCatalogUpdated: () => void;
 }
 
@@ -73,6 +82,7 @@ export const ServiceCatalogManager: React.FC<Props> = ({
   depositValue,
   serviceOrder,
   staffMembers,
+  availableVenues = [],
   onCatalogUpdated,
 }) => {
   const [categories, setCategories] = useState<CategoryItem[]>([]);
@@ -106,6 +116,65 @@ export const ServiceCatalogManager: React.FC<Props> = ({
   const [srvRequiresArt, setSrvRequiresArt] = useState(false);
   const [selectedStaffIds, setSelectedStaffIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+
+  // Atomic Cross-Venue Service Transfer Modal State
+  const destinationVenues = availableVenues.filter((v) => v.id !== venueId);
+  const [transferService, setTransferService] = useState<ServiceItem | null>(null);
+  const [transferTargetVenueId, setTransferTargetVenueId] = useState('');
+  const [transferMode, setTransferMode] = useState<'MOVE' | 'COPY'>('MOVE');
+  const [transferArchiveIfBooked, setTransferArchiveIfBooked] = useState(true);
+  const [transferCreateCategory, setTransferCreateCategory] = useState(true);
+  const [transferAssignTargetStaff, setTransferAssignTargetStaff] = useState(true);
+  const [transferring, setTransferring] = useState(false);
+  const [transferError, setTransferError] = useState<string | null>(null);
+
+  const openTransferModal = (srv: ServiceItem) => {
+    setTransferService(srv);
+    setTransferTargetVenueId(destinationVenues[0]?.id || '');
+    setTransferMode('COPY');
+    setTransferArchiveIfBooked(true);
+    setTransferCreateCategory(true);
+    setTransferAssignTargetStaff(true);
+    setTransferError(null);
+  };
+
+  const handleTransferService = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!transferService || !transferTargetVenueId) return;
+    setTransferring(true);
+    setTransferError(null);
+    setError(null);
+    try {
+      const res = await apiFetch<{
+        ok: boolean;
+        strategy: 'MOVED' | 'CLONED_AND_ARCHIVED' | 'COPIED';
+        targetVenueName: string;
+      }>(`/venues/${venueId}/services/${transferService.id}/transfer`, {
+        method: 'POST',
+        body: JSON.stringify({
+          targetVenueId: transferTargetVenueId,
+          mode: transferMode,
+          archiveSourceIfBooked: transferArchiveIfBooked,
+          createCategoryIfMissing: transferCreateCategory,
+          assignAllTargetStaff: transferAssignTargetStaff,
+        }),
+      });
+      const msg =
+        res.strategy === 'MOVED'
+          ? `Atomically moved "${transferService.name}" to ${res.targetVenueName}.`
+          : res.strategy === 'CLONED_AND_ARCHIVED'
+            ? `Safe Move complete: cloned "${transferService.name}" to ${res.targetVenueName} and archived source to protect booking history.`
+            : `Copied "${transferService.name}" to ${res.targetVenueName} (isolated copy).`;
+      setFeedback(msg);
+      setTransferService(null);
+      await loadCatalog();
+      onCatalogUpdated();
+    } catch (err) {
+      setTransferError(err instanceof Error ? err.message : 'Service transfer failed.');
+    } finally {
+      setTransferring(false);
+    }
+  };
 
   const loadCatalog = async () => {
     setLoading(true);
@@ -505,6 +574,16 @@ export const ServiceCatalogManager: React.FC<Props> = ({
                       </div>
                       <div className="text-[10px] text-slate-500">Full Price</div>
                     </div>
+                    {destinationVenues.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => openTransferModal(srv)}
+                        className="p-2 rounded-lg bg-slate-900 hover:bg-cyan-950/60 text-cyan-400 border border-slate-800"
+                        title="Move or Copy Service to Another Venue"
+                      >
+                        <ArrowRightLeft className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     <button
                       onClick={() => openEditModal(srv)}
                       className="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800"
@@ -526,6 +605,144 @@ export const ServiceCatalogManager: React.FC<Props> = ({
           </div>
         )}
       </div>
+
+      {/* Atomic Cross-Venue Service Transfer Modal */}
+      {transferService && (
+        <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50 overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 my-8 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="text-[10px] uppercase tracking-wider text-cyan-400 font-bold flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5" /> Atomic Cross-Venue Transfer
+                </span>
+                <h3 className="text-base font-bold text-white mt-0.5">
+                  Move or Reuse: {transferService.name}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTransferService(null)}
+                className="text-slate-400 hover:text-white text-sm"
+              >
+                ✕
+              </button>
+            </div>
+
+            {transferError && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+                {transferError}
+              </div>
+            )}
+
+            <form onSubmit={handleTransferService} className="space-y-4 text-xs">
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1.5">
+                  Destination Venue
+                </label>
+                <select
+                  required
+                  value={transferTargetVenueId}
+                  onChange={(e) => setTransferTargetVenueId(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white"
+                >
+                  {destinationVenues.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name} (/v/{v.slug})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setTransferMode('COPY')}
+                  className={`p-3 rounded-xl border text-left transition ${
+                    transferMode === 'COPY'
+                      ? 'bg-emerald-500/15 border-emerald-500 text-white'
+                      : 'bg-slate-950 border-slate-800 text-slate-400'
+                  }`}
+                >
+                  <span className="font-bold block">Copy / Reuse</span>
+                  <span className="text-[10px] opacity-80 block mt-0.5">
+                    Creates an isolated copy in target venue. Keeps this service active here.
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTransferMode('MOVE')}
+                  className={`p-3 rounded-xl border text-left transition ${
+                    transferMode === 'MOVE'
+                      ? 'bg-cyan-500/15 border-cyan-500 text-white'
+                      : 'bg-slate-950 border-slate-800 text-slate-400'
+                  }`}
+                >
+                  <span className="font-bold block">Move Service</span>
+                  <span className="text-[10px] opacity-80 block mt-0.5">
+                    Transfers service &amp; removes it from this venue atomically.
+                  </span>
+                </button>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                {transferMode === 'MOVE' && (
+                  <label className="flex items-start gap-2 text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={transferArchiveIfBooked}
+                      onChange={(e) => setTransferArchiveIfBooked(e.target.checked)}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      <strong className="text-white">Safe Move if booked:</strong> If existing bookings reference this service, atomically clone it to the destination and soft-archive it here so historical bookings stay isolated and intact.
+                    </span>
+                  </label>
+                )}
+                <label className="flex items-start gap-2 text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={transferCreateCategory}
+                    onChange={(e) => setTransferCreateCategory(e.target.checked)}
+                    className="mt-0.5"
+                  />
+                  <span>Match or create the same category in the destination venue.</span>
+                </label>
+                <label className="flex items-start gap-2 text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={transferAssignTargetStaff}
+                    onChange={(e) => setTransferAssignTargetStaff(e.target.checked)}
+                    className="mt-0.5"
+                  />
+                  <span>Assign the destination venue&apos;s active specialists (never shares source staff).</span>
+                </label>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setTransferService(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={transferring || !transferTargetVenueId}
+                  className="px-5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white font-bold inline-flex items-center gap-1.5"
+                >
+                  <ArrowRightLeft className="w-3.5 h-3.5" />
+                  {transferring
+                    ? 'Transferring...'
+                    : transferMode === 'MOVE'
+                      ? 'Confirm Atomic Move'
+                      : 'Copy to Venue'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Create / Edit Service Modal */}
       {showServiceModal && (

@@ -15,7 +15,96 @@ export interface DirectTransferChannel {
   showAccountName?: boolean;
   instructions?: string;
   placeholder?: string;
+  logoUrl?: string;
 }
+
+export interface PaymentGatewayVisualConfig {
+  logoUrl?: string;
+  cardBadges?: string[];
+}
+
+export type PlatformPaymentLogos = Partial<Record<BookingGatewayId, string>>;
+
+export const DEFAULT_CARD_NETWORK_BADGES: Record<string, { label: string; url: string }> = {
+  visa: {
+    label: 'Visa',
+    url: 'https://cdn.jsdelivr.net/gh/aaronfagan/svg-credit-card-payment-icons@main/flat-rounded/visa.svg',
+  },
+  mastercard: {
+    label: 'Mastercard',
+    url: 'https://cdn.jsdelivr.net/gh/aaronfagan/svg-credit-card-payment-icons@main/flat-rounded/mastercard.svg',
+  },
+  amex: {
+    label: 'American Express',
+    url: 'https://cdn.jsdelivr.net/gh/aaronfagan/svg-credit-card-payment-icons@main/flat-rounded/amex.svg',
+  },
+  discover: {
+    label: 'Discover',
+    url: 'https://cdn.jsdelivr.net/gh/aaronfagan/svg-credit-card-payment-icons@main/flat-rounded/discover.svg',
+  },
+  paypal: {
+    label: 'PayPal',
+    url: 'https://cdn.jsdelivr.net/gh/aaronfagan/svg-credit-card-payment-icons@main/flat-rounded/paypal.svg',
+  },
+  generic: {
+    label: 'Card',
+    url: 'https://cdn.jsdelivr.net/gh/aaronfagan/svg-credit-card-payment-icons@main/flat-rounded/generic.svg',
+  },
+};
+
+export const DEFAULT_PAYMENT_GATEWAY_LOGOS: Record<BookingGatewayId, string> = {
+  PAYSTACK: 'https://upload.wikimedia.org/wikipedia/commons/0/0b/Paystack_Logo.png',
+  MPESA: 'https://upload.wikimedia.org/wikipedia/commons/1/15/M-PESA_LOGO-01.svg',
+  STRIPE: 'https://cdn.simpleicons.org/stripe/635BFF',
+  PAYPAL: 'https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/apm/paypal.svg',
+  PROOF_OF_PAYMENT: 'https://cdn.jsdelivr.net/gh/aaronfagan/svg-credit-card-payment-icons@main/flat-rounded/generic.svg',
+  PAY_AT_VENUE: '',
+};
+
+export const DEFAULT_PAYMENT_GATEWAY_BADGES: Partial<Record<BookingGatewayId, string[]>> = {
+  PAYSTACK: [
+    DEFAULT_CARD_NETWORK_BADGES.visa.url,
+    DEFAULT_CARD_NETWORK_BADGES.mastercard.url,
+    DEFAULT_CARD_NETWORK_BADGES.amex.url,
+  ],
+  STRIPE: [
+    DEFAULT_CARD_NETWORK_BADGES.visa.url,
+    DEFAULT_CARD_NETWORK_BADGES.mastercard.url,
+    DEFAULT_CARD_NETWORK_BADGES.amex.url,
+    DEFAULT_CARD_NETWORK_BADGES.discover.url,
+  ],
+};
+
+export const DEFAULT_DIRECT_CHANNEL_LOGOS: Record<string, string> = {
+  venmo: 'https://cdn.simpleicons.org/venmo/008CFF',
+  cashapp: 'https://cdn.simpleicons.org/cashapp/00D632',
+  zelle: 'https://cdn.simpleicons.org/zelle/6D1ED4',
+  revolut: 'https://cdn.simpleicons.org/revolut/0075EB',
+  skrill: 'https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/apm/skrill.svg',
+  mpesa_till: 'https://upload.wikimedia.org/wikipedia/commons/1/15/M-PESA_LOGO-01.svg',
+  bank_wire: 'https://cdn.jsdelivr.net/gh/aaronfagan/svg-credit-card-payment-icons@main/flat-rounded/generic.svg',
+};
+
+export const OPEN_SOURCE_PAYMENT_LOGO_PRESETS: { label: string; url: string; gateway?: BookingGatewayId }[] = [
+  { label: 'PayPal Official', url: DEFAULT_PAYMENT_GATEWAY_LOGOS.PAYPAL, gateway: 'PAYPAL' },
+  { label: 'PayPal Card', url: DEFAULT_CARD_NETWORK_BADGES.paypal.url, gateway: 'PAYPAL' },
+  { label: 'Stripe Wordmark', url: DEFAULT_PAYMENT_GATEWAY_LOGOS.STRIPE, gateway: 'STRIPE' },
+  { label: 'Paystack Logo', url: DEFAULT_PAYMENT_GATEWAY_LOGOS.PAYSTACK, gateway: 'PAYSTACK' },
+  { label: 'M-Pesa Logo', url: DEFAULT_PAYMENT_GATEWAY_LOGOS.MPESA, gateway: 'MPESA' },
+  { label: 'Visa Card', url: DEFAULT_CARD_NETWORK_BADGES.visa.url },
+  { label: 'Mastercard', url: DEFAULT_CARD_NETWORK_BADGES.mastercard.url },
+  { label: 'Amex Card', url: DEFAULT_CARD_NETWORK_BADGES.amex.url },
+  { label: 'Discover Card', url: DEFAULT_CARD_NETWORK_BADGES.discover.url },
+  { label: 'Generic Card', url: DEFAULT_CARD_NETWORK_BADGES.generic.url },
+  { label: 'Apple Pay', url: 'https://cdn.simpleicons.org/applepay/000000' },
+  { label: 'Google Pay', url: 'https://cdn.simpleicons.org/googlepay/5F6368' },
+  { label: 'Revolut', url: DEFAULT_DIRECT_CHANNEL_LOGOS.revolut },
+  { label: 'Skrill', url: DEFAULT_DIRECT_CHANNEL_LOGOS.skrill },
+  { label: 'Venmo', url: DEFAULT_DIRECT_CHANNEL_LOGOS.venmo },
+  { label: 'CashApp', url: DEFAULT_DIRECT_CHANNEL_LOGOS.cashapp },
+  { label: 'Zelle', url: DEFAULT_DIRECT_CHANNEL_LOGOS.zelle },
+  { label: 'Wise', url: 'https://cdn.simpleicons.org/wise/00B9FF' },
+];
 
 export interface VenuePaymentSettings {
   paystack: {
@@ -27,6 +116,8 @@ export interface VenuePaymentSettings {
     testSecretKey?: string;
     isConfigured?: boolean;
     publicKey?: string;
+    logoUrl?: string;
+    cardBadges?: string[];
   };
   mpesa: {
     enabled: boolean;
@@ -40,6 +131,7 @@ export interface VenuePaymentSettings {
     consumerSecret?: string;
     passkey?: string;
     isConfigured?: boolean;
+    logoUrl?: string;
   };
   stripe: {
     enabled: boolean;
@@ -48,6 +140,8 @@ export interface VenuePaymentSettings {
     secretKey?: string;
     webhookSecret?: string;
     isConfigured?: boolean;
+    logoUrl?: string;
+    cardBadges?: string[];
   };
   paypal: {
     enabled: boolean;
@@ -55,13 +149,16 @@ export interface VenuePaymentSettings {
     clientId?: string;
     secret?: string;
     isConfigured?: boolean;
+    logoUrl?: string;
   };
   proofOfPayment: {
     enabled: boolean;
     channels: DirectTransferChannel[];
+    logoUrl?: string;
   };
   payAtVenue: {
     enabled: boolean;
+    logoUrl?: string;
   };
 }
 
@@ -186,6 +283,10 @@ export function extractVenuePaymentSettings(rawPaymentInstructions?: any): Venue
       testSecretKey: ps.paystack?.testSecretKey || '',
       publicKey: ps.paystack?.publicKey || '',
       isConfigured: ps.paystack?.isConfigured,
+      logoUrl: typeof ps.paystack?.logoUrl === 'string' ? ps.paystack.logoUrl.trim() : '',
+      cardBadges: Array.isArray(ps.paystack?.cardBadges)
+        ? ps.paystack.cardBadges.filter((u: unknown): u is string => typeof u === 'string' && u.trim().length > 0)
+        : undefined,
     },
     mpesa: {
       enabled: ps.mpesa?.enabled ?? false,
@@ -199,6 +300,7 @@ export function extractVenuePaymentSettings(rawPaymentInstructions?: any): Venue
       consumerSecret: ps.mpesa?.consumerSecret || '',
       passkey: ps.mpesa?.passkey || '',
       isConfigured: ps.mpesa?.isConfigured,
+      logoUrl: typeof ps.mpesa?.logoUrl === 'string' ? ps.mpesa.logoUrl.trim() : '',
     },
     stripe: {
       enabled: ps.stripe?.enabled !== false,
@@ -207,6 +309,10 @@ export function extractVenuePaymentSettings(rawPaymentInstructions?: any): Venue
       secretKey: ps.stripe?.secretKey || '',
       webhookSecret: ps.stripe?.webhookSecret || '',
       isConfigured: ps.stripe?.isConfigured,
+      logoUrl: typeof ps.stripe?.logoUrl === 'string' ? ps.stripe.logoUrl.trim() : '',
+      cardBadges: Array.isArray(ps.stripe?.cardBadges)
+        ? ps.stripe.cardBadges.filter((u: unknown): u is string => typeof u === 'string' && u.trim().length > 0)
+        : undefined,
     },
     paypal: {
       enabled: ps.paypal?.enabled ?? false,
@@ -214,15 +320,70 @@ export function extractVenuePaymentSettings(rawPaymentInstructions?: any): Venue
       clientId: ps.paypal?.clientId || '',
       secret: ps.paypal?.secret || '',
       isConfigured: ps.paypal?.isConfigured,
+      logoUrl: typeof ps.paypal?.logoUrl === 'string' ? ps.paypal.logoUrl.trim() : '',
     },
     proofOfPayment: {
       enabled: ps.proofOfPayment?.enabled !== false,
       channels,
+      logoUrl: typeof ps.proofOfPayment?.logoUrl === 'string' ? ps.proofOfPayment.logoUrl.trim() : '',
     },
     payAtVenue: {
       enabled: Boolean(ps.payAtVenue?.enabled),
+      logoUrl: typeof ps.payAtVenue?.logoUrl === 'string' ? ps.payAtVenue.logoUrl.trim() : '',
     },
   };
+}
+
+export function resolvePaymentGatewayLogo(
+  gatewayId: BookingGatewayId,
+  settings?: VenuePaymentSettings | null,
+  platformPaymentLogos?: PlatformPaymentLogos | null
+): string {
+  const venueLogo = (() => {
+    switch (gatewayId) {
+      case 'PAYSTACK':
+        return settings?.paystack?.logoUrl;
+      case 'MPESA':
+        return settings?.mpesa?.logoUrl;
+      case 'STRIPE':
+        return settings?.stripe?.logoUrl;
+      case 'PAYPAL':
+        return settings?.paypal?.logoUrl;
+      case 'PROOF_OF_PAYMENT':
+        return settings?.proofOfPayment?.logoUrl;
+      case 'PAY_AT_VENUE':
+        return settings?.payAtVenue?.logoUrl;
+      default:
+        return '';
+    }
+  })();
+
+  if (venueLogo && venueLogo.trim()) return venueLogo.trim();
+  const platformLogo = platformPaymentLogos?.[gatewayId];
+  if (platformLogo && platformLogo.trim()) return platformLogo.trim();
+  return DEFAULT_PAYMENT_GATEWAY_LOGOS[gatewayId] || '';
+}
+
+export function resolvePaymentGatewayBadges(
+  gatewayId: BookingGatewayId,
+  settings?: VenuePaymentSettings | null
+): string[] {
+  const custom =
+    gatewayId === 'STRIPE'
+      ? settings?.stripe?.cardBadges
+      : gatewayId === 'PAYSTACK'
+        ? settings?.paystack?.cardBadges
+        : undefined;
+  if (Array.isArray(custom) && custom.length > 0) {
+    return custom.map((u) => u.trim()).filter(Boolean);
+  }
+  return DEFAULT_PAYMENT_GATEWAY_BADGES[gatewayId] || [];
+}
+
+export function resolveDirectChannelLogo(channel?: Pick<DirectTransferChannel, 'id' | 'logoUrl'> | null): string {
+  if (!channel) return DEFAULT_CARD_NETWORK_BADGES.generic.url;
+  if (channel.logoUrl && channel.logoUrl.trim()) return channel.logoUrl.trim();
+  return DEFAULT_DIRECT_CHANNEL_LOGOS[channel.id] || DEFAULT_CARD_NETWORK_BADGES.generic.url;
 }
 
 export function getAvailableVenueGateways(
@@ -335,6 +496,8 @@ export function sanitizeVenueForPublic<T extends { paymentInstructions?: any; th
         testMode: ps.paystack.testMode,
         publicKey: activePs.publicKey,
         isConfigured: Boolean(activePs.secretKey),
+        logoUrl: ps.paystack.logoUrl || '',
+        ...(ps.paystack.cardBadges ? { cardBadges: ps.paystack.cardBadges } : {}),
       },
       mpesa: {
         enabled: ps.mpesa.enabled,
@@ -345,18 +508,22 @@ export function sanitizeVenueForPublic<T extends { paymentInstructions?: any; th
           (ps.mpesa.payheroApiKey && ps.mpesa.payheroApiKey.trim()) ||
             (ps.mpesa.consumerSecret && ps.mpesa.consumerSecret.trim())
         ),
+        logoUrl: ps.mpesa.logoUrl || '',
       },
       stripe: {
         enabled: ps.stripe.enabled,
         testMode: ps.stripe.testMode,
         publishableKey: ps.stripe.publishableKey || '',
         isConfigured: Boolean(ps.stripe.secretKey && ps.stripe.secretKey.trim()),
+        logoUrl: ps.stripe.logoUrl || '',
+        ...(ps.stripe.cardBadges ? { cardBadges: ps.stripe.cardBadges } : {}),
       },
       paypal: {
         enabled: ps.paypal.enabled,
         testMode: ps.paypal.testMode,
         clientId: ps.paypal.clientId || '',
         isConfigured: Boolean(ps.paypal.secret && ps.paypal.secret.trim()),
+        logoUrl: ps.paypal.logoUrl || '',
       },
       proofOfPayment: ps.proofOfPayment,
       payAtVenue: ps.payAtVenue,

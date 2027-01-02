@@ -31,10 +31,12 @@ import { BookableSlot } from '../../shared/slotMath';
 import { formatVenueCurrency, InspoUploadMode } from '../../shared/venueThemes';
 import {
   BookingGatewayId,
+  PlatformPaymentLogos,
   extractVenuePaymentSettings,
   getAvailableVenueGateways,
   normalizeKenyanMpesaPhone,
 } from '../../shared/paymentConfig';
+import { PaymentGatewayLogo, PaymentCardBadges, DirectChannelLogo } from './PaymentMethodVisual';
 
 export interface WizardService {
   id: string;
@@ -221,6 +223,7 @@ interface Props {
   inspoUploadLabel?: string;
   providerLabel?: string;
   paymentInstructions?: Record<string, any>;
+  platformPaymentLogos?: PlatformPaymentLogos | null;
   allowedPaymentGateways?: string[];
   services: WizardService[];
   staffMembers: WizardStaff[];
@@ -252,6 +255,7 @@ export const BookingWizardModal: React.FC<Props> = ({
   inspoUploadLabel = 'Upload Inspo / Reference Photo',
   providerLabel = 'Specialist',
   paymentInstructions,
+  platformPaymentLogos,
   allowedPaymentGateways,
   services,
   staffMembers,
@@ -934,84 +938,128 @@ export const BookingWizardModal: React.FC<Props> = ({
                 </div>
               </div>
 
-              {/* Gateway Selector Pills */}
-              <div className="flex flex-wrap gap-2">
+              {/* Gateway Selector Cards with Open-Source Logos */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {availableGateways.includes('PAYSTACK') && (
                   <button
                     type="button"
                     onClick={() => setPaymentMode('PAYSTACK')}
-                    className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
+                    className={`p-2.5 rounded-xl border text-left text-xs font-bold flex flex-col gap-1.5 transition ${
                       paymentMode === 'PAYSTACK'
-                        ? 'bg-brand-600 border-brand-500'
+                        ? 'bg-brand-600/20 border-brand-500 ring-1 ring-brand-500/40 text-white'
                         : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
                     }`}
                   >
-                    <CreditCard className="w-3.5 h-3.5" /> Paystack (Card/Bank)
+                    <div className="flex items-center justify-between gap-1.5">
+                      <PaymentGatewayLogo
+                        gatewayId="PAYSTACK"
+                        paymentSettings={paymentSettings}
+                        platformPaymentLogos={platformPaymentLogos}
+                        size="sm"
+                      />
+                    </div>
+                    <span className="truncate">Paystack</span>
+                    <PaymentCardBadges gatewayId="PAYSTACK" paymentSettings={paymentSettings} size="xs" />
                   </button>
                 )}
                 {availableGateways.includes('MPESA') && (
                   <button
                     type="button"
                     onClick={() => setPaymentMode('MPESA')}
-                    className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
+                    className={`p-2.5 rounded-xl border text-left text-xs font-bold flex flex-col gap-1.5 transition ${
                       paymentMode === 'MPESA'
-                        ? 'bg-brand-600 border-brand-500'
+                        ? 'bg-brand-600/20 border-brand-500 ring-1 ring-brand-500/40 text-white'
                         : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
                     }`}
                   >
-                    <Smartphone className="w-3.5 h-3.5" /> M-Pesa STK (Kenya)
+                    <PaymentGatewayLogo
+                      gatewayId="MPESA"
+                      paymentSettings={paymentSettings}
+                      platformPaymentLogos={platformPaymentLogos}
+                      size="sm"
+                    />
+                    <span className="truncate">M-Pesa STK</span>
+                    <span className="text-[10px] font-normal text-slate-400">Kenya Mobile Money</span>
                   </button>
                 )}
                 {availableGateways.includes('STRIPE') && (
                   <button
                     type="button"
                     onClick={() => setPaymentMode('STRIPE')}
-                    className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
+                    className={`p-2.5 rounded-xl border text-left text-xs font-bold flex flex-col gap-1.5 transition ${
                       paymentMode === 'STRIPE'
-                        ? 'bg-brand-600 border-brand-500'
+                        ? 'bg-brand-600/20 border-brand-500 ring-1 ring-brand-500/40 text-white'
                         : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
                     }`}
                   >
-                    <CreditCard className="w-3.5 h-3.5" /> Stripe Card
+                    <PaymentGatewayLogo
+                      gatewayId="STRIPE"
+                      paymentSettings={paymentSettings}
+                      platformPaymentLogos={platformPaymentLogos}
+                      size="sm"
+                    />
+                    <span className="truncate">Stripe Card</span>
+                    <PaymentCardBadges gatewayId="STRIPE" paymentSettings={paymentSettings} size="xs" />
                   </button>
                 )}
                 {availableGateways.includes('PAYPAL') && (
                   <button
                     type="button"
                     onClick={() => setPaymentMode('PAYPAL')}
-                    className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
+                    className={`p-2.5 rounded-xl border text-left text-xs font-bold flex flex-col gap-1.5 transition ${
                       paymentMode === 'PAYPAL'
-                        ? 'bg-brand-600 border-brand-500'
+                        ? 'bg-brand-600/20 border-brand-500 ring-1 ring-brand-500/40 text-white'
                         : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
                     }`}
                   >
-                    PayPal
+                    <PaymentGatewayLogo
+                      gatewayId="PAYPAL"
+                      paymentSettings={paymentSettings}
+                      platformPaymentLogos={platformPaymentLogos}
+                      size="sm"
+                    />
+                    <span className="truncate">PayPal</span>
+                    <span className="text-[10px] font-normal text-slate-400">Fast &amp; Global</span>
                   </button>
                 )}
                 {availableGateways.includes('PROOF_OF_PAYMENT') && (
                   <button
                     type="button"
                     onClick={() => setPaymentMode('PROOF_OF_PAYMENT')}
-                    className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
+                    className={`p-2.5 rounded-xl border text-left text-xs font-bold flex flex-col gap-1.5 transition ${
                       paymentMode === 'PROOF_OF_PAYMENT'
-                        ? 'bg-brand-600 border-brand-500'
+                        ? 'bg-brand-600/20 border-brand-500 ring-1 ring-brand-500/40 text-white'
                         : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
                     }`}
                   >
-                    <Upload className="w-3.5 h-3.5" /> Direct Transfer / Proof
+                    <PaymentGatewayLogo
+                      gatewayId="PROOF_OF_PAYMENT"
+                      paymentSettings={paymentSettings}
+                      platformPaymentLogos={platformPaymentLogos}
+                      size="sm"
+                    />
+                    <span className="truncate">Direct Transfer</span>
+                    <span className="text-[10px] font-normal text-slate-400">Upload Receipt</span>
                   </button>
                 )}
                 {availableGateways.includes('PAY_AT_VENUE') && (
                   <button
                     type="button"
                     onClick={() => setPaymentMode('PAY_AT_VENUE')}
-                    className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
+                    className={`p-2.5 rounded-xl border text-left text-xs font-bold flex flex-col gap-1.5 transition ${
                       paymentMode === 'PAY_AT_VENUE'
-                        ? 'bg-brand-600 border-brand-500'
+                        ? 'bg-brand-600/20 border-brand-500 ring-1 ring-brand-500/40 text-white'
                         : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
                     }`}
                   >
-                    <Calendar className="w-3.5 h-3.5" /> Pay at Venue
+                    <PaymentGatewayLogo
+                      gatewayId="PAY_AT_VENUE"
+                      paymentSettings={paymentSettings}
+                      platformPaymentLogos={platformPaymentLogos}
+                      size="sm"
+                    />
+                    <span className="truncate">Pay at Venue</span>
+                    <span className="text-[10px] font-normal text-slate-400">Pay on Arrival</span>
                   </button>
                 )}
               </div>
@@ -1019,9 +1067,20 @@ export const BookingWizardModal: React.FC<Props> = ({
               {/* PAYSTACK PANEL */}
               {paymentMode === 'PAYSTACK' && (
                 <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3 text-xs">
-                  <p className="font-bold text-white">
-                    Paystack Secure Deposit ({formatVenueCurrency(createdBooking.depositAmount, currency)})
-                  </p>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <PaymentGatewayLogo
+                        gatewayId="PAYSTACK"
+                        paymentSettings={paymentSettings}
+                        platformPaymentLogos={platformPaymentLogos}
+                        size="md"
+                      />
+                      <p className="font-bold text-white">
+                        Paystack Deposit ({formatVenueCurrency(createdBooking.depositAmount, currency)})
+                      </p>
+                    </div>
+                    <PaymentCardBadges gatewayId="PAYSTACK" paymentSettings={paymentSettings} size="sm" />
+                  </div>
                   <p className="text-slate-400 text-[11px]">
                     {paymentSettings.paystack.isConfigured
                       ? 'You will be redirected to Paystack to pay by Visa, Mastercard, Verve, Apple Pay, or Bank Transfer.'
@@ -1045,6 +1104,15 @@ export const BookingWizardModal: React.FC<Props> = ({
                 const check = normalizeKenyanMpesaPhone(mpesaPhone || customerPhone);
                 return (
                   <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3 text-xs">
+                    <div className="flex items-center gap-2">
+                      <PaymentGatewayLogo
+                        gatewayId="MPESA"
+                        paymentSettings={paymentSettings}
+                        platformPaymentLogos={platformPaymentLogos}
+                        size="md"
+                      />
+                      <span className="font-bold text-white">M-Pesa Express STK Push</span>
+                    </div>
                     <div>
                       <label className="text-xs font-bold text-white block mb-1">
                         M-Pesa Handset Number (Kenya)
@@ -1092,7 +1160,18 @@ export const BookingWizardModal: React.FC<Props> = ({
                   </Elements>
                 ) : (
                   <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3 text-xs">
-                    <p className="font-bold text-white">Card Checkout (Sandbox Preview)</p>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <PaymentGatewayLogo
+                          gatewayId="STRIPE"
+                          paymentSettings={paymentSettings}
+                          platformPaymentLogos={platformPaymentLogos}
+                          size="md"
+                        />
+                        <p className="font-bold text-white">Card Checkout (Sandbox Preview)</p>
+                      </div>
+                      <PaymentCardBadges gatewayId="STRIPE" paymentSettings={paymentSettings} size="sm" />
+                    </div>
                     <p className="text-slate-400 text-[11px]">
                       Configure live Stripe keys in Venue Admin → Payment Settings for live card charges.
                     </p>
@@ -1113,7 +1192,18 @@ export const BookingWizardModal: React.FC<Props> = ({
               {/* PAYPAL PANEL */}
               {paymentMode === 'PAYPAL' && (
                 <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3 text-xs">
-                  <p className="font-bold text-white">PayPal International Deposit</p>
+                  <div className="flex items-center gap-2.5">
+                    <PaymentGatewayLogo
+                      gatewayId="PAYPAL"
+                      paymentSettings={paymentSettings}
+                      platformPaymentLogos={platformPaymentLogos}
+                      size="md"
+                    />
+                    <div>
+                      <p className="font-bold text-white">PayPal International Deposit</p>
+                      <p className="text-[11px] text-slate-400">Protected instant checkout with PayPal balance or linked cards.</p>
+                    </div>
+                  </div>
                   <button
                     type="button"
                     disabled={processingGateway}
@@ -1161,13 +1251,16 @@ export const BookingWizardModal: React.FC<Props> = ({
                         {selectedDirectChannel ? (
                           <div className="p-3.5 rounded-xl bg-slate-900 border border-brand-500/40 space-y-2.5">
                             <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
-                              <div>
-                                <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                                  Amount to Send ({selectedDirectChannel.name})
-                                </span>
-                                <span className="text-base font-mono font-extrabold text-emerald-400">
-                                  {formatVenueCurrency(createdBooking.depositAmount, currency)}
-                                </span>
+                              <div className="flex items-center gap-2.5">
+                                <DirectChannelLogo channel={selectedDirectChannel} size="md" />
+                                <div>
+                                  <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                                    Amount to Send ({selectedDirectChannel.name})
+                                  </span>
+                                  <span className="text-base font-mono font-extrabold text-emerald-400">
+                                    {formatVenueCurrency(createdBooking.depositAmount, currency)}
+                                  </span>
+                                </div>
                               </div>
                               <button
                                 type="button"

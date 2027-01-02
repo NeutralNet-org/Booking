@@ -117,7 +117,15 @@ export const VENUE_CURRENCIES = [
   { code: 'AUD', label: 'AUD — Australian Dollar (A$)', symbol: 'A$' },
 ] as const;
 
-export type ExtendedCurrencyCode = (typeof VENUE_CURRENCIES)[number]['code'];
+export type ExtendedCurrencyCode = (typeof VENUE_CURRENCIES)[number]['code'] | (string & {});
+
+export function normalizeCurrencyCode(raw?: string | null): string {
+  return String(raw || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 6);
+}
 
 export interface VenueSeededReview {
   id: string;
@@ -365,12 +373,12 @@ export function getCachedVenueTheme(slug?: string | null): VenueThemeId {
 }
 
 export function getEffectiveVenueCurrency(venue?: { currency?: string; themeConfig?: any } | null): ExtendedCurrencyCode {
-  const custom = venue?.themeConfig?.operatingCurrency;
-  if (typeof custom === 'string' && VENUE_CURRENCIES.some((c) => c.code === custom.toUpperCase())) {
-    return custom.toUpperCase() as ExtendedCurrencyCode;
+  const custom = normalizeCurrencyCode(venue?.themeConfig?.operatingCurrency);
+  if (custom.length >= 2) {
+    return custom as ExtendedCurrencyCode;
   }
-  const base = (venue?.currency || 'USD').toUpperCase();
-  if (VENUE_CURRENCIES.some((c) => c.code === base)) {
+  const base = normalizeCurrencyCode(venue?.currency || 'USD');
+  if (base.length >= 2) {
     return base as ExtendedCurrencyCode;
   }
   return 'USD';

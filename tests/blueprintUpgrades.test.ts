@@ -6,13 +6,21 @@ import {
   extractVenueExperienceConfig,
   formatVenueCurrency,
   getEffectiveVenueCurrency,
+  normalizeCurrencyCode,
   resolveGoogleMapsEmbed,
   resolveVenueThemeId,
 } from '../src/shared/venueThemes';
 import {
+  DEFAULT_CARD_NETWORK_BADGES,
+  DEFAULT_DIRECT_CHANNEL_LOGOS,
+  DEFAULT_PAYMENT_GATEWAY_LOGOS,
+  extractVenuePaymentSettings,
   getAvailableVenueGateways,
   normalizeKenyanMpesaPhone,
   resolveActiveVenuePaystackSecret,
+  resolveDirectChannelLogo,
+  resolvePaymentGatewayBadges,
+  resolvePaymentGatewayLogo,
   sanitizeVenueForPublic,
 } from '../src/shared/paymentConfig';
 import {
@@ -33,11 +41,61 @@ describe('Booking-Composer Enterprise Redesign & Decoupling', () => {
     expect(resolveVenueThemeId({ themeConfig: { themeId: 'royal-gold' } })).toBe('royal-gold');
   });
 
-  it('supports extended international & African currencies via themeConfig.operatingCurrency', () => {
+  it('supports extended international & African currencies plus custom type-in currency codes via themeConfig.operatingCurrency', () => {
     expect(getEffectiveVenueCurrency({ currency: 'USD', themeConfig: { operatingCurrency: 'KES' } })).toBe('KES');
+    expect(getEffectiveVenueCurrency({ currency: 'USD', themeConfig: { operatingCurrency: ' rwf ' } })).toBe('RWF');
+    expect(getEffectiveVenueCurrency({ currency: 'USD', themeConfig: { operatingCurrency: 'aed!' } })).toBe('AED');
+    expect(normalizeCurrencyCode(' jpy-1 ')).toBe('JPY1');
     expect(formatVenueCurrency(3500, 'KES')).toBe('KSh 3,500');
     expect(formatVenueCurrency(49.5, 'GBP')).toBe('£49.50');
     expect(formatVenueCurrency(15000, 'NGN')).toBe('₦15,000');
+    expect(formatVenueCurrency(250, 'AED')).toBe('AED 250.00');
+  });
+
+  it('resolves configurable open-source payment gateway logos, card badges, and direct transfer logos with proper precedence', () => {
+    // Falls back to built-in open-source defaults
+    expect(resolvePaymentGatewayLogo('PAYPAL', null, null)).toBe(DEFAULT_PAYMENT_GATEWAY_LOGOS.PAYPAL);
+    expect(resolvePaymentGatewayLogo('STRIPE', null, null)).toBe(DEFAULT_PAYMENT_GATEWAY_LOGOS.STRIPE);
+    expect(resolvePaymentGatewayLogo('PAYSTACK', null, null)).toBe(DEFAULT_PAYMENT_GATEWAY_LOGOS.PAYSTACK);
+    expect(resolvePaymentGatewayLogo('MPESA', null, null)).toBe(DEFAULT_PAYMENT_GATEWAY_LOGOS.MPESA);
+
+    // Platform default overrides built-in default
+    const platformLogos = { PAYPAL: 'https://cdn.example.com/platform-paypal.svg' };
+    expect(resolvePaymentGatewayLogo('PAYPAL', null, platformLogos)).toBe('https://cdn.example.com/platform-paypal.svg');
+
+    // Venue override takes highest priority and survives sanitizeVenueForPublic
+    const rawVenue = {
+      paymentInstructions: {
+        paymentSettings: {
+          paypal: {
+            enabled: true,
+            testMode: true,
+            clientId: 'pub-id',
+            secret: 'super-secret-paypal',
+            logoUrl: 'https://cdn.example.com/venue-paypal.svg',
+          },
+          stripe: {
+            enabled: true,
+            testMode: true,
+            secretKey: 'sk_test_secret',
+            cardBadges: [DEFAULT_CARD_NETWORK_BADGES.visa.url],
+          },
+        },
+      },
+    };
+    const safe = sanitizeVenueForPublic(rawVenue);
+    const safeSettings = extractVenuePaymentSettings(safe.paymentInstructions);
+    expect((safe.paymentInstructions.paymentSettings as any).paypal.secret).toBeUndefined();
+    expect(safeSettings.paypal.logoUrl).toBe('https://cdn.example.com/venue-paypal.svg');
+    expect(resolvePaymentGatewayLogo('PAYPAL', safeSettings, platformLogos)).toBe('https://cdn.example.com/venue-paypal.svg');
+    expect(resolvePaymentGatewayBadges('STRIPE', safeSettings)).toEqual([DEFAULT_CARD_NETWORK_BADGES.visa.url]);
+    expect(resolvePaymentGatewayBadges('PAYSTACK', safeSettings).length).toBeGreaterThanOrEqual(2);
+
+    // Direct transfer channel logos
+    expect(resolveDirectChannelLogo({ id: 'venmo' })).toBe(DEFAULT_DIRECT_CHANNEL_LOGOS.venmo);
+    expect(resolveDirectChannelLogo({ id: 'venmo', logoUrl: 'https://cdn.example.com/custom-venmo.png' })).toBe(
+      'https://cdn.example.com/custom-venmo.png'
+    );
   });
 
   it('reorders services strictly by dragged serviceOrder', () => {
@@ -135,6 +193,7 @@ describe('Booking-Composer Enterprise Redesign & Decoupling', () => {
         smtpPass: '',
       },
       tawkTo: { enabled: false, propertyId: '', widgetId: 'default' },
+      paymentLogos: {},
       defaultAnnouncement: '',
     });
     expect(provider.mode).toBe('brevo_api');

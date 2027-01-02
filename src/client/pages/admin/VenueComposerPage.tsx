@@ -30,6 +30,8 @@ import {
   VenueThemeId,
   buildVenuePitchMessage,
   cacheVenueTheme,
+  formatVenueCurrency,
+  normalizeCurrencyCode,
 } from '../../../shared/venueThemes';
 import { ImageUploadWidget } from '../../components/ImageUploadWidget';
 
@@ -52,6 +54,8 @@ export const VenueComposerPage: React.FC = () => {
   const [customNiche, setCustomNiche] = useState('Hair & Beauty Atelier');
   const [providerLabel, setProviderLabel] = useState('Specialist');
   const [operatingCurrency, setOperatingCurrency] = useState('KES');
+  const [useCustomCurrency, setUseCustomCurrency] = useState(false);
+  const [customCurrencyInput, setCustomCurrencyInput] = useState('');
   const [whatsappPhone, setWhatsappPhone] = useState('+254700000000');
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('Nairobi');
@@ -204,9 +208,19 @@ export const VenueComposerPage: React.FC = () => {
     setSubmitting(true);
     setError(null);
     try {
+      const effectiveCurrency = normalizeCurrencyCode(
+        useCustomCurrency ? customCurrencyInput : operatingCurrency
+      );
+      if (effectiveCurrency.length < 2) {
+        setError('Please enter a valid 2–6 character currency code (e.g. AED, RWF, JPY, INR).');
+        setStep(1);
+        setSubmitting(false);
+        return;
+      }
+
       const validPrismaCurrencies = ['USD', 'EUR', 'GBP', 'AUD', 'CAD'];
-      const prismaCurrency = validPrismaCurrencies.includes(operatingCurrency)
-        ? operatingCurrency
+      const prismaCurrency = validPrismaCurrencies.includes(effectiveCurrency)
+        ? effectiveCurrency
         : 'USD';
 
       const cleanedServices = draftServices
@@ -239,7 +253,7 @@ export const VenueComposerPage: React.FC = () => {
           tagline: tagline.trim() || `Book your next experience at ${venueName.trim()}`,
           description: description.trim() || undefined,
           currency: prismaCurrency,
-          operatingCurrency,
+          operatingCurrency: effectiveCurrency,
           themeId,
           logoUrl: logoUrl.trim() || null,
           coverImageUrl: coverImageUrl.trim() || null,
@@ -543,8 +557,19 @@ export const VenueComposerPage: React.FC = () => {
               <div>
                 <label className="block text-slate-300 font-semibold mb-1">Operating Currency</label>
                 <select
-                  value={operatingCurrency}
-                  onChange={(e) => setOperatingCurrency(e.target.value)}
+                  value={useCustomCurrency ? '__CUSTOM__' : operatingCurrency}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === '__CUSTOM__') {
+                      setUseCustomCurrency(true);
+                      if (!customCurrencyInput) {
+                        setCustomCurrencyInput('');
+                      }
+                    } else {
+                      setUseCustomCurrency(false);
+                      setOperatingCurrency(val);
+                    }
+                  }}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white"
                 >
                   {VENUE_CURRENCIES.map((c) => (
@@ -552,7 +577,30 @@ export const VenueComposerPage: React.FC = () => {
                       {c.label}
                     </option>
                   ))}
+                  <option value="__CUSTOM__">+ Custom Currency (Type code...)</option>
                 </select>
+                {useCustomCurrency && (
+                  <div className="mt-2 space-y-1">
+                    <input
+                      value={customCurrencyInput}
+                      onChange={(e) => {
+                        const clean = normalizeCurrencyCode(e.target.value);
+                        setCustomCurrencyInput(clean);
+                        if (clean.length >= 2) {
+                          setOperatingCurrency(clean);
+                        }
+                      }}
+                      placeholder="e.g. RWF, AED, JPY, INR, CHF, ETB"
+                      maxLength={6}
+                      className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-emerald-500/40 text-white font-mono uppercase"
+                    />
+                    <span className="text-[10px] text-slate-400 block">
+                      {normalizeCurrencyCode(customCurrencyInput).length >= 2
+                        ? `Preview: ${formatVenueCurrency(1500, normalizeCurrencyCode(customCurrencyInput))}`
+                        : 'Enter any ISO or custom 2–6 character currency code.'}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div>

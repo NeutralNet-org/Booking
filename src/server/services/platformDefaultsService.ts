@@ -1,5 +1,9 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
+import {
+  DEFAULT_PAYMENT_GATEWAY_LOGOS,
+  PlatformPaymentLogos,
+} from '../../shared/paymentConfig';
 
 export interface PlatformBrevoDefaults {
   enabled: boolean;
@@ -21,6 +25,7 @@ export interface PlatformTawkToDefaults {
 export interface PlatformDefaultsConfig {
   brevo: PlatformBrevoDefaults;
   tawkTo: PlatformTawkToDefaults;
+  paymentLogos: PlatformPaymentLogos;
   defaultAnnouncement: string;
   updatedAt?: string;
 }
@@ -51,6 +56,7 @@ export function getEnvFallbackPlatformDefaults(): PlatformDefaultsConfig {
       propertyId: process.env.DEFAULT_TAWKTO_PROPERTY_ID?.trim() || '',
       widgetId: process.env.DEFAULT_TAWKTO_WIDGET_ID?.trim() || 'default',
     },
+    paymentLogos: { ...DEFAULT_PAYMENT_GATEWAY_LOGOS },
     defaultAnnouncement: '',
   };
 }
@@ -89,6 +95,10 @@ function mergePlatformDefaults(
         typeof sTawk.widgetId === 'string' && sTawk.widgetId.trim()
           ? sTawk.widgetId.trim()
           : base.tawkTo.widgetId || 'default',
+    },
+    paymentLogos: {
+      ...base.paymentLogos,
+      ...(stored.paymentLogos && typeof stored.paymentLogos === 'object' ? stored.paymentLogos : {}),
     },
     defaultAnnouncement:
       typeof stored.defaultAnnouncement === 'string'
@@ -132,6 +142,10 @@ export async function savePlatformDefaults(
       ...(patch.tawkTo || {}),
       widgetId: (patch.tawkTo?.widgetId ?? current.tawkTo.widgetId)?.trim() || 'default',
     },
+    paymentLogos: {
+      ...current.paymentLogos,
+      ...(patch.paymentLogos && typeof patch.paymentLogos === 'object' ? patch.paymentLogos : {}),
+    },
     defaultAnnouncement:
       patch.defaultAnnouncement !== undefined
         ? patch.defaultAnnouncement
@@ -161,6 +175,7 @@ export async function savePlatformDefaults(
  */
 export async function getPublicPlatformDefaults(): Promise<{
   tawkTo: { enabled: boolean; propertyId: string; widgetId: string };
+  paymentLogos: PlatformPaymentLogos;
   defaultAnnouncement: string;
   brevoConfigured: boolean;
   brevoSenderName: string;
@@ -171,6 +186,10 @@ export async function getPublicPlatformDefaults(): Promise<{
       enabled: Boolean(cfg.tawkTo.enabled && cfg.tawkTo.propertyId),
       propertyId: cfg.tawkTo.enabled ? cfg.tawkTo.propertyId : '',
       widgetId: cfg.tawkTo.widgetId || 'default',
+    },
+    paymentLogos: {
+      ...DEFAULT_PAYMENT_GATEWAY_LOGOS,
+      ...(cfg.paymentLogos || {}),
     },
     defaultAnnouncement: cfg.defaultAnnouncement || '',
     brevoConfigured: Boolean(

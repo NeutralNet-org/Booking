@@ -19,6 +19,12 @@ import {
 import { API_BASE, apiFetch } from '../lib/api';
 import { calculateServiceDeposit } from '../../shared/depositEngine';
 import { BookingWizardModal, WizardService, WizardStaff } from '../components/BookingWizardModal';
+import { PaymentGatewayLogo, PaymentCardBadges, DirectChannelLogo } from '../components/PaymentMethodVisual';
+import {
+  extractVenuePaymentSettings,
+  getAvailableVenueGateways,
+  PlatformPaymentLogos,
+} from '../../shared/paymentConfig';
 import { VenueShowcaseMedia } from '../components/VenueShowcaseMedia';
 import { VenueReviewsCarousel } from '../components/VenueReviewsCarousel';
 import { VenueThemeLoader } from '../components/VenueThemeLoader';
@@ -63,6 +69,7 @@ export const StorefrontPage: React.FC = () => {
   const [venue, setVenue] = useState<StorefrontVenue | null>(null);
   const [platformDefaults, setPlatformDefaults] = useState<{
     tawkTo?: { enabled: boolean; propertyId: string; widgetId: string };
+    paymentLogos?: PlatformPaymentLogos;
     defaultAnnouncement?: string;
   } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -204,6 +211,15 @@ export const StorefrontPage: React.FC = () => {
     venue.city,
     venue.country,
   ]);
+  const venuePaymentSettings = extractVenuePaymentSettings(venue.paymentInstructions);
+  const storefrontGateways = getAvailableVenueGateways(
+    venue.paymentInstructions,
+    venue.depositValue > 0 ? venue.depositValue : undefined,
+    exp.allowedPaymentGateways
+  );
+  const storefrontDirectChannels = (venuePaymentSettings.proofOfPayment.channels || []).filter(
+    (c) => c.enabled && c.accountDetails && c.accountDetails.trim().length > 0
+  );
 
   const openBookingWizard = (serviceId?: string, staffId?: string) => {
     setWizardServiceId(serviceId || orderedServices[0]?.id);
@@ -583,7 +599,66 @@ export const StorefrontPage: React.FC = () => {
         </div>
       </main>
 
-      {/* 6. Compact Equal-Length 3-Card Trust / Benefits Strip Just Above Footer */}
+      {/* 6. Accepted Payment Methods Visual Showcase */}
+      {storefrontGateways.length > 0 && (
+        <section className="max-w-4xl w-full mx-auto px-4 sm:px-6 pb-6">
+          <div className="rounded-2xl bg-slate-900 border border-slate-800 px-4 sm:px-5 py-4 space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 v-accent-text" />
+                Secure Accepted Payment Methods
+              </span>
+              <span className="text-[10px] text-slate-500">Encrypted Checkout</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {storefrontGateways.map((gw) => {
+                const label =
+                  gw === 'PAYSTACK'
+                    ? 'Paystack'
+                    : gw === 'MPESA'
+                      ? 'M-Pesa'
+                      : gw === 'STRIPE'
+                        ? 'Cards'
+                        : gw === 'PAYPAL'
+                          ? 'PayPal'
+                          : gw === 'PROOF_OF_PAYMENT'
+                            ? 'Direct Transfer'
+                            : 'Pay at Venue';
+                return (
+                  <div
+                    key={gw}
+                    className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800"
+                  >
+                    <PaymentGatewayLogo
+                      gatewayId={gw}
+                      paymentSettings={venuePaymentSettings}
+                      platformPaymentLogos={platformDefaults?.paymentLogos}
+                      size="sm"
+                      alt={label}
+                    />
+                    <span className="text-[11px] font-semibold text-slate-200">{label}</span>
+                    {(gw === 'STRIPE' || gw === 'PAYSTACK') && (
+                      <PaymentCardBadges gatewayId={gw} paymentSettings={venuePaymentSettings} size="xs" />
+                    )}
+                  </div>
+                );
+              })}
+              {storefrontGateways.includes('PROOF_OF_PAYMENT') &&
+                storefrontDirectChannels.slice(0, 4).map((ch) => (
+                  <div
+                    key={`ch-${ch.id}`}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800"
+                  >
+                    <DirectChannelLogo channel={ch} size="sm" />
+                    <span className="text-[11px] font-medium text-slate-300">{ch.name}</span>
+                  </div>
+                ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 7. Compact Equal-Length 3-Card Trust / Benefits Strip Just Above Footer */}
       <section className="max-w-4xl w-full mx-auto px-4 sm:px-6 pb-10">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-stretch">
           {exp.benefits.map((b, idx) => (
@@ -651,6 +726,7 @@ export const StorefrontPage: React.FC = () => {
           inspoUploadLabel={exp.inspoUploadLabel}
           providerLabel={exp.providerLabel}
           paymentInstructions={venue.paymentInstructions}
+          platformPaymentLogos={platformDefaults?.paymentLogos}
           allowedPaymentGateways={exp.allowedPaymentGateways}
           services={orderedServices}
           staffMembers={venue.staffMembers}

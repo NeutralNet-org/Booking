@@ -24,6 +24,8 @@ import {
   OPEN_SOURCE_REVIEW_AVATARS,
   extractVenueExperienceConfig,
   applyVenueTheme,
+  formatVenueCurrency,
+  normalizeCurrencyCode,
   VenueThemeId,
   ExtendedCurrencyCode,
   VenueSeededReview,
@@ -70,6 +72,14 @@ export const VenueSettingsStudio: React.FC<Props> = ({ venue, onVenueSaved }) =>
   const [themeId, setThemeId] = useState<VenueThemeId>(initialExp.themeId);
   const [operatingCurrency, setOperatingCurrency] = useState<ExtendedCurrencyCode>(
     initialExp.operatingCurrency
+  );
+  const [useCustomCurrency, setUseCustomCurrency] = useState<boolean>(
+    !VENUE_CURRENCIES.some((c) => c.code === initialExp.operatingCurrency)
+  );
+  const [customCurrencyInput, setCustomCurrencyInput] = useState<string>(
+    VENUE_CURRENCIES.some((c) => c.code === initialExp.operatingCurrency)
+      ? ''
+      : initialExp.operatingCurrency
   );
   const [businessTypeLabel, setBusinessTypeLabel] = useState(initialExp.businessTypeLabel);
   const [providerLabel, setProviderLabel] = useState(initialExp.providerLabel);
@@ -162,9 +172,13 @@ export const VenueSettingsStudio: React.FC<Props> = ({ venue, onVenueSaved }) =>
     setFeedback(null);
 
     try {
+      const effectiveCurrency =
+        normalizeCurrencyCode(useCustomCurrency ? customCurrencyInput : operatingCurrency) ||
+        venue.currency ||
+        'USD';
       const validPrismaCurrencies = ['USD', 'EUR', 'GBP', 'AUD', 'CAD'];
-      const prismaCurrency = validPrismaCurrencies.includes(operatingCurrency)
-        ? operatingCurrency
+      const prismaCurrency = validPrismaCurrencies.includes(effectiveCurrency)
+        ? effectiveCurrency
         : venue.currency || 'USD';
 
       const imagesList = showcaseImagesText
@@ -175,7 +189,7 @@ export const VenueSettingsStudio: React.FC<Props> = ({ venue, onVenueSaved }) =>
       const nextThemeConfig = {
         ...(venue.themeConfig || {}),
         themeId,
-        operatingCurrency,
+        operatingCurrency: effectiveCurrency,
         businessTypeLabel: businessTypeLabel.trim(),
         providerLabel: providerLabel.trim() || 'Specialist',
         marqueeEnabled,
@@ -449,8 +463,16 @@ export const VenueSettingsStudio: React.FC<Props> = ({ venue, onVenueSaved }) =>
               <div>
                 <label className="block text-slate-400 mb-1">Operating Currency</label>
                 <select
-                  value={operatingCurrency}
-                  onChange={(e) => setOperatingCurrency(e.target.value as ExtendedCurrencyCode)}
+                  value={useCustomCurrency ? '__CUSTOM__' : operatingCurrency}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === '__CUSTOM__') {
+                      setUseCustomCurrency(true);
+                    } else {
+                      setUseCustomCurrency(false);
+                      setOperatingCurrency(val as ExtendedCurrencyCode);
+                    }
+                  }}
                   className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white font-mono"
                 >
                   {VENUE_CURRENCIES.map((c) => (
@@ -458,7 +480,30 @@ export const VenueSettingsStudio: React.FC<Props> = ({ venue, onVenueSaved }) =>
                       {c.label}
                     </option>
                   ))}
+                  <option value="__CUSTOM__">+ Custom Currency (Type code...)</option>
                 </select>
+                {useCustomCurrency && (
+                  <div className="mt-2 space-y-1">
+                    <input
+                      value={customCurrencyInput}
+                      onChange={(e) => {
+                        const clean = normalizeCurrencyCode(e.target.value);
+                        setCustomCurrencyInput(clean);
+                        if (clean.length >= 2) {
+                          setOperatingCurrency(clean as ExtendedCurrencyCode);
+                        }
+                      }}
+                      placeholder="e.g. RWF, AED, JPY, INR, CHF"
+                      maxLength={6}
+                      className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-emerald-500/40 text-white font-mono uppercase"
+                    />
+                    <span className="text-[10px] text-slate-400 block">
+                      {normalizeCurrencyCode(customCurrencyInput).length >= 2
+                        ? `Preview: ${formatVenueCurrency(1500, normalizeCurrencyCode(customCurrencyInput))}`
+                        : 'Enter any ISO or custom 2–6 character currency code.'}
+                    </span>
+                  </div>
+                )}
               </div>
               <div>
                 <label className="block text-slate-400 mb-1">Deposit Rule Type</label>

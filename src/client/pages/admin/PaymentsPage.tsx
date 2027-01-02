@@ -11,12 +11,21 @@ import {
   Loader2,
   Plus,
   Trash2,
+  RotateCcw,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { apiFetch, getAbsoluteApiUrl } from '../../lib/api';
 import { useAdminVenues, AdminVenue } from '../../hooks/useAdminVenues';
 import { AdminVenueHeaderBar } from '../../components/AdminVenueHeaderBar';
 import { PaymentReviewQueue } from '../../components/PaymentReviewQueue';
+import { PaymentGatewayLogo, PaymentCardBadges, DirectChannelLogo } from '../../components/PaymentMethodVisual';
 import {
+  BookingGatewayId,
+  DEFAULT_CARD_NETWORK_BADGES,
+  DEFAULT_DIRECT_CHANNEL_LOGOS,
+  DEFAULT_PAYMENT_GATEWAY_BADGES,
+  DEFAULT_PAYMENT_GATEWAY_LOGOS,
+  OPEN_SOURCE_PAYMENT_LOGO_PRESETS,
   VenuePaymentSettings,
   extractVenuePaymentSettings,
 } from '../../../shared/paymentConfig';
@@ -523,6 +532,148 @@ export const PaymentsPage: React.FC = () => {
               )}
             </div>
 
+            {/* 4.5 CONFIGURABLE STOREFRONT PAYMENT LOGOS & CARD BADGES */}
+            <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <ImageIcon className="w-4 h-4 v-accent-text" />
+                    Storefront Payment Method Logos &amp; Card Images
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Customize the open-source logos shown to customers on your storefront and booking checkout. Leave blank to inherit Platform Defaults / open-source logos.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {(
+                  [
+                    { id: 'PAYSTACK' as BookingGatewayId, title: 'Paystack', key: 'paystack' as const, supportsCards: true },
+                    { id: 'STRIPE' as BookingGatewayId, title: 'Stripe Cards', key: 'stripe' as const, supportsCards: true },
+                    { id: 'PAYPAL' as BookingGatewayId, title: 'PayPal', key: 'paypal' as const, supportsCards: false },
+                    { id: 'MPESA' as BookingGatewayId, title: 'M-Pesa STK', key: 'mpesa' as const, supportsCards: false },
+                    { id: 'PROOF_OF_PAYMENT' as BookingGatewayId, title: 'Direct Transfer / Proof', key: 'proofOfPayment' as const, supportsCards: false },
+                    { id: 'PAY_AT_VENUE' as BookingGatewayId, title: 'Pay at Venue', key: 'payAtVenue' as const, supportsCards: false },
+                  ]
+                ).map((item) => {
+                  const currentLogo = paySettings[item.key].logoUrl || '';
+                  const currentBadges =
+                    item.supportsCards
+                      ? (paySettings[item.key] as { cardBadges?: string[] }).cardBadges ??
+                        DEFAULT_PAYMENT_GATEWAY_BADGES[item.id] ??
+                        []
+                      : [];
+                  const updateLogo = (url: string) =>
+                    setPaySettings({
+                      ...paySettings,
+                      [item.key]: { ...paySettings[item.key], logoUrl: url },
+                    });
+                  const toggleCardBadge = (badgeUrl: string) => {
+                    if (!item.supportsCards) return;
+                    const nextBadges = currentBadges.includes(badgeUrl)
+                      ? currentBadges.filter((u) => u !== badgeUrl)
+                      : [...currentBadges, badgeUrl];
+                    setPaySettings({
+                      ...paySettings,
+                      [item.key]: { ...paySettings[item.key], cardBadges: nextBadges },
+                    });
+                  };
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <PaymentGatewayLogo
+                            gatewayId={item.id}
+                            paymentSettings={paySettings}
+                            size="md"
+                            alt={item.title}
+                          />
+                          <div className="min-w-0">
+                            <span className="font-bold text-white block truncate">{item.title}</span>
+                            {item.supportsCards && (
+                              <PaymentCardBadges gatewayId={item.id} paymentSettings={paySettings} size="xs" />
+                            )}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => updateLogo(DEFAULT_PAYMENT_GATEWAY_LOGOS[item.id] || '')}
+                          className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-semibold inline-flex items-center gap-1 shrink-0"
+                          title="Reset to default open-source logo"
+                        >
+                          <RotateCcw className="w-3 h-3" /> Default
+                        </button>
+                      </div>
+
+                      <input
+                        value={currentLogo}
+                        onChange={(e) => updateLogo(e.target.value)}
+                        placeholder={DEFAULT_PAYMENT_GATEWAY_LOGOS[item.id] || 'https://... (custom logo URL)'}
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-white font-mono text-[11px]"
+                      />
+
+                      <div className="flex flex-wrap gap-1">
+                        {OPEN_SOURCE_PAYMENT_LOGO_PRESETS.filter(
+                          (p) => !p.gateway || p.gateway === item.id || item.id === 'PROOF_OF_PAYMENT'
+                        )
+                          .slice(0, 6)
+                          .map((preset) => (
+                            <button
+                              key={`${item.id}-${preset.label}`}
+                              type="button"
+                              onClick={() => updateLogo(preset.url)}
+                              className={`px-1.5 py-0.5 rounded border text-[10px] transition ${
+                                currentLogo === preset.url
+                                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                  : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                              }`}
+                            >
+                              {preset.label}
+                            </button>
+                          ))}
+                      </div>
+
+                      {item.supportsCards && (
+                        <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
+                          <span className="text-[10px] text-slate-400 font-semibold block">
+                            Card Network Badges Displayed:
+                          </span>
+                          <div className="flex flex-wrap gap-2">
+                            {Object.entries(DEFAULT_CARD_NETWORK_BADGES).map(([code, badge]) => {
+                              const checked = currentBadges.includes(badge.url);
+                              return (
+                                <label
+                                  key={code}
+                                  className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[10px] cursor-pointer ${
+                                    checked
+                                      ? 'bg-slate-900 border-emerald-500/40 text-white'
+                                      : 'bg-slate-950 border-slate-800 text-slate-500'
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => toggleCardBadge(badge.url)}
+                                  />
+                                  <img src={badge.url} alt={badge.label} className="h-3.5 w-auto rounded-[2px]" />
+                                  <span>{badge.label}</span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* 4. DIRECT TRANSFER / PROOF OF PAYMENT CHANNELS */}
             {isAllowed('PROOF_OF_PAYMENT') && (
               <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
@@ -630,6 +781,25 @@ export const PaymentsPage: React.FC = () => {
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <DirectChannelLogo channel={ch} size="sm" />
+                          <input
+                            value={ch.logoUrl || ''}
+                            onChange={(e) =>
+                              setPaySettings({
+                                ...paySettings,
+                                proofOfPayment: {
+                                  ...paySettings.proofOfPayment,
+                                  channels: paySettings.proofOfPayment.channels.map((c, i) =>
+                                    i === idx ? { ...c, logoUrl: e.target.value } : c
+                                  ),
+                                },
+                              })
+                            }
+                            placeholder={DEFAULT_DIRECT_CHANNEL_LOGOS[ch.id] || 'Optional logo URL (https://...)'}
+                            className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 font-mono text-[11px]"
+                          />
                         </div>
                         <input
                           value={ch.accountDetails}

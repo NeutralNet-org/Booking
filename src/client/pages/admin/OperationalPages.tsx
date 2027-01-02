@@ -42,6 +42,7 @@ export const AdminServicesPage: React.FC = () => {
           depositValue={selectedVenue.depositValue}
           serviceOrder={selectedVenue.themeConfig?.serviceOrder}
           staffMembers={selectedVenue.staffMembers || []}
+          availableVenues={venues}
           onCatalogUpdated={reloadVenues}
         />
       )}

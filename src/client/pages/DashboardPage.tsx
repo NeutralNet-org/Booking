@@ -403,6 +403,7 @@ export const DashboardPage: React.FC = () => {
                     depositValue={selectedVenue.depositValue}
                     serviceOrder={(selectedVenue.themeConfig as any)?.serviceOrder}
                     staffMembers={selectedVenue.staffMembers || []}
+                    availableVenues={venues}
                     onCatalogUpdated={loadMyVenues}
                   />
                 )}

@@ -12,7 +12,7 @@ import {
   DEFAULT_WORKING_HOURS,
   DEFAULT_BREAK_TIMES,
 } from '../../shared/industryPacks';
-import { applyVenueServiceOrder } from '../../shared/venueThemes';
+import { applyVenueServiceOrder, normalizeCurrencyCode } from '../../shared/venueThemes';
 import { sanitizeVenueForPublic } from '../../shared/paymentConfig';
 import { getPublicPlatformDefaults } from '../services/platformDefaultsService';
 
@@ -421,10 +421,13 @@ venueRouter.post(
         bankWireInstructions: `Include your Booking Reference (BK-2026-XXXXX) in the payment memo for instant manual verification.`,
       };
 
+      const normalizedOperatingCurrency = normalizeCurrencyCode(data.operatingCurrency);
       const initialThemeConfig: Record<string, unknown> = {
         ...pack.themeConfig,
         ...(data.themeId ? { themeId: data.themeId } : {}),
-        ...(data.operatingCurrency ? { operatingCurrency: data.operatingCurrency } : {}),
+        ...(normalizedOperatingCurrency.length >= 2
+          ? { operatingCurrency: normalizedOperatingCurrency }
+          : {}),
         businessTypeLabel: data.customNiche?.trim() || pack.label,
         ...(data.providerLabel?.trim() ? { providerLabel: data.providerLabel.trim() } : {}),
         ...(data.marqueeText?.trim()
@@ -669,6 +672,14 @@ venueRouter.patch(
 
       // Protect SuperAdmin-only themeConfig keys from being overwritten by Venue Admins
       let safeThemePatch = themeConfig ? { ...themeConfig } : undefined;
+      if (safeThemePatch && typeof safeThemePatch.operatingCurrency === 'string') {
+        const norm = normalizeCurrencyCode(safeThemePatch.operatingCurrency);
+        if (norm.length >= 2) {
+          safeThemePatch.operatingCurrency = norm;
+        } else {
+          delete safeThemePatch.operatingCurrency;
+        }
+      }
       if (safeThemePatch && req.user!.role !== 'SUPER_ADMIN') {
         delete safeThemePatch.allowedPaymentGateways;
         delete safeThemePatch.initialAdminCredentials;

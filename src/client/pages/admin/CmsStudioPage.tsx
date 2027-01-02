@@ -32,6 +32,8 @@ import {
   extractVenueExperienceConfig,
   resolveGoogleMapsEmbed,
   cacheVenueTheme,
+  formatVenueCurrency,
+  normalizeCurrencyCode,
 } from '../../../shared/venueThemes';
 
 export const CmsStudioPage: React.FC = () => {
@@ -57,6 +59,8 @@ export const CmsStudioPage: React.FC = () => {
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [themeId, setThemeId] = useState<VenueThemeId>('luxe-dark');
   const [operatingCurrency, setOperatingCurrency] = useState('USD');
+  const [useCustomCurrency, setUseCustomCurrency] = useState(false);
+  const [customCurrencyInput, setCustomCurrencyInput] = useState('');
   const [businessTypeLabel, setBusinessTypeLabel] = useState('');
   const [providerLabel, setProviderLabel] = useState('Specialist');
   const [marqueeEnabled, setMarqueeEnabled] = useState(true);
@@ -131,6 +135,9 @@ export const CmsStudioPage: React.FC = () => {
     setCoverImageUrl(selectedVenue.coverImageUrl || '');
     setThemeId(exp.themeId);
     setOperatingCurrency(exp.operatingCurrency);
+    const isPreset = VENUE_CURRENCIES.some((c) => c.code === exp.operatingCurrency);
+    setUseCustomCurrency(!isPreset);
+    setCustomCurrencyInput(isPreset ? '' : exp.operatingCurrency);
     setBusinessTypeLabel(exp.businessTypeLabel);
     setProviderLabel(exp.providerLabel);
     setMarqueeEnabled(exp.marqueeEnabled);
@@ -187,9 +194,13 @@ export const CmsStudioPage: React.FC = () => {
     setFeedback(null);
 
     try {
+      const effectiveCurrency =
+        normalizeCurrencyCode(useCustomCurrency ? customCurrencyInput : operatingCurrency) ||
+        selectedVenue.currency ||
+        'USD';
       const validPrismaCurrencies = ['USD', 'EUR', 'GBP', 'AUD', 'CAD'];
-      const prismaCurrency = validPrismaCurrencies.includes(operatingCurrency)
-        ? operatingCurrency
+      const prismaCurrency = validPrismaCurrencies.includes(effectiveCurrency)
+        ? effectiveCurrency
         : selectedVenue.currency || 'USD';
 
       const imagesList = showcaseImagesText
@@ -217,7 +228,7 @@ export const CmsStudioPage: React.FC = () => {
           country: country.trim() || 'Kenya',
           themeConfig: {
             themeId,
-            operatingCurrency,
+            operatingCurrency: effectiveCurrency,
             businessTypeLabel: businessTypeLabel.trim(),
             providerLabel: providerLabel.trim() || 'Specialist',
             marqueeEnabled,
@@ -432,8 +443,16 @@ export const CmsStudioPage: React.FC = () => {
                 <div>
                   <label className="block text-slate-300 font-semibold mb-1">Operating Currency</label>
                   <select
-                    value={operatingCurrency}
-                    onChange={(e) => setOperatingCurrency(e.target.value)}
+                    value={useCustomCurrency ? '__CUSTOM__' : operatingCurrency}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === '__CUSTOM__') {
+                        setUseCustomCurrency(true);
+                      } else {
+                        setUseCustomCurrency(false);
+                        setOperatingCurrency(val);
+                      }
+                    }}
                     className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white"
                   >
                     {VENUE_CURRENCIES.map((c) => (
@@ -441,7 +460,30 @@ export const CmsStudioPage: React.FC = () => {
                         {c.label}
                       </option>
                     ))}
+                    <option value="__CUSTOM__">+ Custom Currency (Type code...)</option>
                   </select>
+                  {useCustomCurrency && (
+                    <div className="mt-2 space-y-1">
+                      <input
+                        value={customCurrencyInput}
+                        onChange={(e) => {
+                          const clean = normalizeCurrencyCode(e.target.value);
+                          setCustomCurrencyInput(clean);
+                          if (clean.length >= 2) {
+                            setOperatingCurrency(clean);
+                          }
+                        }}
+                        placeholder="e.g. RWF, AED, JPY, INR, CHF"
+                        maxLength={6}
+                        className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-emerald-500/40 text-white font-mono uppercase"
+                      />
+                      <span className="text-[10px] text-slate-400 block">
+                        {normalizeCurrencyCode(customCurrencyInput).length >= 2
+                          ? `Preview: ${formatVenueCurrency(1500, normalizeCurrencyCode(customCurrencyInput))}`
+                          : 'Enter any ISO or custom 2–6 character currency code.'}
+                      </span>
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label className="block text-slate-300 font-semibold mb-1">Provider / Specialist Title</label>
